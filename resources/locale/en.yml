@@ -25,6 +25,8 @@ fof-pages:
       title: => fof-pages.ref.title
     permissions:
       restricted: View restricted pages
+    select_page_setting:
+      none_label: No page
     badges:
       hidden: Draft
       restricted: Restricted

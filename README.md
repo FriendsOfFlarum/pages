@@ -20,6 +20,41 @@ composer require fof/pages
 composer update fof/pages
 ```
 
+### For developers
+
+Other extensions can let an admin pick one page, or none, for a setting. The setting stores the page id, or an empty string for none:
+
+```ts
+import app from 'flarum/admin/app';
+import Extend from 'flarum/common/extenders';
+
+export default [
+  new Extend.Admin().setting(() => ({
+    setting: 'acme-example.page_id',
+    type: 'fof-pages.select-page',
+    label: app.translator.trans('acme-example.admin.settings.page_label'),
+  })),
+];
+```
+
+If your extension works without fof/pages, list `fof/pages` in `extra.flarum-extension.optional-dependencies` in your `composer.json`, so its JavaScript loads before yours, and register the setting only when it is enabled:
+
+```ts
+export default [
+  ...('fof-pages' in flarum.extensions
+    ? [
+        new Extend.Admin().setting(() => ({
+          setting: 'acme-example.page_id',
+          type: 'fof-pages.select-page',
+          label: app.translator.trans('acme-example.admin.settings.page_label'),
+        })),
+      ]
+    : []),
+];
+```
+
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`).
+
 ### Links
 
 - [Packagist](https://packagist.org/packages/fof/pages)
