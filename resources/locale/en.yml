@@ -27,6 +27,8 @@ fof-pages:
       restricted: View restricted pages
     select_page_setting:
       none_label: No page
+      deleted_label: "(deleted page)"
+      load_error: Could not load the pages.
     badges:
       hidden: Draft
       restricted: Restricted

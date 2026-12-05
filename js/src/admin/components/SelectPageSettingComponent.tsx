@@ -19,18 +19,23 @@ export default class SelectPageSettingComponent<
 > extends Component<CustomAttrs> {
   protected pages: Page[] = [];
   protected loaded = false;
+  protected loadFailed = false;
   protected readonly inputId = generateElementId();
   protected readonly helpTextId = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
 
-    const showSelect = () => {
-      this.loaded = true;
-      m.redraw();
-    };
-
-    this.loadPages(0).then(showSelect, showSelect);
+    this.loadPages(0).then(
+      () => {
+        this.loaded = true;
+        m.redraw();
+      },
+      () => {
+        this.loadFailed = true;
+        m.redraw();
+      }
+    );
   }
 
   view() {
@@ -42,27 +47,41 @@ export default class SelectPageSettingComponent<
             {this.attrs.help}
           </div>
         )}
-        {this.loaded ? (
-          // Not core's Select: Object.keys() order puts numeric ids before the empty "none" value.
-          <span className="Select">
-            <select
-              id={this.inputId}
-              aria-describedby={this.attrs.help ? this.helpTextId : undefined}
-              className="Select-input FormControl"
-              value={this.attrs.settingValue()}
-              onchange={withAttr('value', this.attrs.settingValue)}
-            >
-              <option value="">{app.translator.trans('fof-pages.admin.select_page_setting.none_label')}</option>
-              {this.pages.map((page) => (
-                <option value={page.id()}>{page.title()}</option>
-              ))}
-            </select>
-            <Icon name="fas fa-sort" className="Select-caret" />
-          </span>
-        ) : (
-          <LoadingIndicator size="small" display="inline" />
-        )}
+        {this.fieldView()}
       </div>
+    );
+  }
+
+  protected fieldView(): Mithril.Children {
+    if (this.loadFailed) {
+      return <p className="SelectPageSettingComponent-error">{app.translator.trans('fof-pages.admin.select_page_setting.load_error')}</p>;
+    }
+
+    if (!this.loaded) {
+      return <LoadingIndicator size="small" display="inline" />;
+    }
+
+    const value = this.attrs.settingValue();
+    const isDeletedPage = value !== '' && !this.pages.some((page) => page.id() === value);
+
+    // Not core's Select: Object.keys() order puts numeric ids before the empty "none" value.
+    return (
+      <span className="Select">
+        <select
+          id={this.inputId}
+          aria-describedby={this.attrs.help ? this.helpTextId : undefined}
+          className="Select-input FormControl"
+          value={value}
+          onchange={withAttr('value', this.attrs.settingValue)}
+        >
+          <option value="">{app.translator.trans('fof-pages.admin.select_page_setting.none_label')}</option>
+          {isDeletedPage && <option value={value}>{app.translator.trans('fof-pages.admin.select_page_setting.deleted_label')}</option>}
+          {this.pages.map((page) => (
+            <option value={page.id()}>{page.title()}</option>
+          ))}
+        </select>
+        <Icon name="fas fa-sort" className="Select-caret" />
+      </span>
     );
   }
 
