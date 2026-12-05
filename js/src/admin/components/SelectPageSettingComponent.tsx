@@ -7,6 +7,7 @@ import withAttr from 'flarum/common/utils/withAttr';
 
 import type Mithril from 'mithril';
 import type { CommonFieldOptions } from 'flarum/common/components/FormGroup';
+import type { ApiResponsePlural } from 'flarum/common/Store';
 import type Stream from 'flarum/common/utils/Stream';
 import type Page from '../../common/models/Page';
 
@@ -26,16 +27,12 @@ export default class SelectPageSettingComponent<
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
 
-    this.loadPages(0).then(
-      () => {
-        this.loaded = true;
-        m.redraw();
-      },
-      () => {
-        this.loadFailed = true;
-        m.redraw();
-      }
-    );
+    this.loadPages(0).then(() => {
+      if (this.loadFailed) return;
+
+      this.loaded = true;
+      m.redraw();
+    });
   }
 
   view() {
@@ -86,7 +83,15 @@ export default class SelectPageSettingComponent<
   }
 
   protected async loadPages(offset: number): Promise<void> {
-    const pages = await app.store.find<Page[]>('pages', { page: { limit: 50, offset } });
+    let pages: ApiResponsePlural<Page>;
+
+    try {
+      pages = await app.store.find<Page[]>('pages', { page: { limit: 50, offset } });
+    } catch {
+      this.loadFailed = true;
+      m.redraw();
+      return;
+    }
 
     this.pages.push(...pages);
 
