@@ -58,7 +58,8 @@ export default class SelectPageSettingComponent<
       return <LoadingIndicator size="small" display="inline" />;
     }
 
-    const value = this.attrs.settingValue();
+    // Numeric PHP setting defaults reach the stream as numbers.
+    const value = String(this.attrs.settingValue() ?? '');
     const isDeletedPage = value !== '' && !this.pages.some((page) => page.id() === value);
 
     // Not core's Select: Object.keys() order puts numeric ids before the empty "none" value.
