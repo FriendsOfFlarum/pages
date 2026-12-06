@@ -31,9 +31,10 @@ fof-pages:
       deleted_label: "(deleted page)"
       empty_text: No pages found.
       load_error: Could not load the page.
-      load_more_button: Load more
+      load_more_button: => core.ref.load_more
       modal_title: Choose a page
       none_label: No page
+      results_text: "{count, plural, one {# page} other {# pages}}"
       retry_button: Retry
       search_error: Could not load pages.
       search_placeholder: Search by title
