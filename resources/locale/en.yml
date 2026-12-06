@@ -24,6 +24,7 @@ fof-pages:
       results_text: "{count, plural, one {# page loaded} other {# pages loaded}}"
       retry_button: => fof-pages.ref.retry
       search_error: Could not load pages.
+      search_label: Search pages by title
       search_placeholder: Search by title
       title: Choose a page
     pages:

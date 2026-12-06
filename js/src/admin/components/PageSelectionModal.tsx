@@ -72,7 +72,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         <Input
           type="search"
           clearable
-          ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
+          ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_label', {}, true)}
           placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
           value={this.query}
           loading={pending}
@@ -88,8 +88,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
           }}
         />
         {/* Fixed children: Mithril keeps the load more button's DOM node, and with it the focus, across loading and failure. */}
-        <div className="PageSelectionModal-results" aria-busy={pending ? 'true' : undefined}>
-          {this.listView(search)}
+        <div className="PageSelectionModal-results">
+          <div aria-busy={pending ? 'true' : undefined}>{this.listView(search)}</div>
           {this.statusView(search)}
           {this.errorView(search, pending)}
           {this.loadMoreView(search, pending)}
@@ -110,7 +110,10 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   protected hasSettled(query: string): boolean {
     const search = this.searches.get(query);
 
-    return !!search && (!search.loading || search.failed || search.offset > 0);
+    // A failed first page is retried when the query comes back; only that retry's outcome is shown.
+    if (!search || (search.failed && !search.pages.length)) return false;
+
+    return !search.loading || search.offset > 0;
   }
 
   protected listView(search: PageSearch): Mithril.Children {
@@ -259,7 +262,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         {
           filter: { q: query },
           fields: pageFieldset,
-          page: { offset: search.offset, total: 0 },
+          page: { offset: search.offset, limit: 20, total: 0 },
         },
         undefined,
         // The picker shows the failure; core's debug error modal would replace the modal stack.
