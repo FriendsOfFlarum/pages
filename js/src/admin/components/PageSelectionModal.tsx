@@ -24,6 +24,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   protected query = '';
   protected results = new Map<string, PageSearchResults>();
   protected pendingQueries = new Set<string>();
+  protected failedQueries = new Set<string>();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
@@ -68,17 +69,17 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const results = this.results.get(this.query);
 
     if (!results) {
-      return this.pendingQueries.has(this.query) ? <LoadingIndicator /> : null;
+      if (this.pendingQueries.has(this.query)) return <LoadingIndicator />;
+      if (this.failedQueries.has(this.query)) return this.searchErrorView();
+
+      return null;
     }
 
     if (!results.pages.length) {
       return <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.select_page_setting.empty_text')}</InfoTile>;
     }
 
-    return [
-      <ul className="PageSelectionModal-list">{results.pages.map((page) => this.pageItem(page))}</ul>,
-      this.loadMoreView(results),
-    ];
+    return [<ul className="PageSelectionModal-list">{results.pages.map((page) => this.pageItem(page))}</ul>, this.loadMoreView(results)];
   }
 
   protected pageItem(page: Page): Mithril.Children {
@@ -98,6 +99,10 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
       return <LoadingIndicator />;
     }
 
+    if (this.failedQueries.has(this.query)) {
+      return this.retryButton(results.pages);
+    }
+
     if (!results.hasMore) {
       return null;
     }
@@ -105,6 +110,21 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return (
       <Button className="Button Button--block" onclick={() => this.load(this.query, results.pages)}>
         {app.translator.trans('fof-pages.admin.select_page_setting.load_more_button')}
+      </Button>
+    );
+  }
+
+  protected searchErrorView(): Mithril.Children {
+    return [
+      <InfoTile icon="fas fa-exclamation-circle">{app.translator.trans('fof-pages.admin.select_page_setting.search_error')}</InfoTile>,
+      this.retryButton([]),
+    ];
+  }
+
+  protected retryButton(loadedPages: Page[]): Mithril.Children {
+    return (
+      <Button className="Button Button--block" onclick={() => this.load(this.query, loadedPages)}>
+        {app.translator.trans('fof-pages.admin.select_page_setting.retry_button')}
       </Button>
     );
   }
@@ -127,6 +147,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     };
 
     this.pendingQueries.add(query);
+    // The throttled trailing search runs outside a Mithril event handler.
+    m.redraw();
 
     app.store
       .find<Page[]>('pages', {
@@ -135,9 +157,16 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         fields: { pages: 'title,slug' } as unknown as string[],
         page: { offset: loadedPages.length, total: 0 },
       })
-      .then((pages) => {
-        this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
-        settled();
-      }, settled);
+      .then(
+        (pages) => {
+          this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
+          this.failedQueries.delete(query);
+          settled();
+        },
+        () => {
+          this.failedQueries.add(query);
+          settled();
+        }
+      );
   }
 }

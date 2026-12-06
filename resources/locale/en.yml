@@ -34,6 +34,8 @@ fof-pages:
       load_more_button: Load more
       modal_title: Choose a page
       none_label: No page
+      retry_button: Retry
+      search_error: Could not load pages.
       search_placeholder: Search by title
     badges:
       hidden: Draft
