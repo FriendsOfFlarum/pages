@@ -2,9 +2,10 @@ import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import listItems from 'flarum/common/helpers/listItems';
 import classList from 'flarum/common/utils/classList';
 import generateElementId from 'flarum/common/utils/generateElementId';
-import PageSelectionModal from './PageSelectionModal';
+import PageSelectionModal, { pageFields } from './PageSelectionModal';
 
 import type Mithril from 'mithril';
 import type { CommonFieldOptions } from 'flarum/common/components/FormGroup';
@@ -85,10 +86,16 @@ export default class SelectPageSettingComponent<
       return app.translator.trans('fof-pages.admin.select_page_setting.none_label');
     }
 
-    const page = this.pageWithTitle(value);
+    const page = this.loadedPage(value);
 
     if (page) {
-      return [page.title(), ' ', <span className="helpText">{page.slug()}</span>];
+      return [
+        page.title(),
+        ' ',
+        <ul className="badges">{listItems(page.badges().toArray())}</ul>,
+        ' ',
+        <span className="helpText">{page.slug()}</span>,
+      ];
     }
 
     const lookup = this.lookups.get(value);
@@ -105,7 +112,7 @@ export default class SelectPageSettingComponent<
 
   // Outside the live region: LoadingIndicator is a role="status" of its own.
   protected loadingView(value: string): Mithril.Children {
-    if (this.lookups.get(value) !== 'loading' || this.pageWithTitle(value)) return null;
+    if (this.lookups.get(value) !== 'loading' || this.loadedPage(value)) return null;
 
     return <LoadingIndicator size="small" display="inline" />;
   }
@@ -113,7 +120,7 @@ export default class SelectPageSettingComponent<
   protected retryButtonView(value: string): Mithril.Children {
     const lookup = this.lookups.get(value);
 
-    if ((lookup !== 'failed' && lookup !== 'retrying') || this.pageWithTitle(value)) return null;
+    if ((lookup !== 'failed' && lookup !== 'retrying') || this.loadedPage(value)) return null;
 
     const retrying = lookup === 'retrying';
 
@@ -169,17 +176,17 @@ export default class SelectPageSettingComponent<
     return String(this.attrs.stream() ?? '');
   }
 
-  // A record fetched elsewhere with a sparse fieldset may lack the title.
-  protected pageWithTitle(pageId: string): Page | undefined {
+  // A record fetched elsewhere with a sparse fieldset may lack an attribute the field renders.
+  protected loadedPage(pageId: string): Page | undefined {
     const page = app.store.getById<Page>('pages', pageId);
 
-    return page?.title() === undefined ? undefined : page;
+    return page && pageFields.every((field) => page.attribute(field) !== undefined) ? page : undefined;
   }
 
   protected resolvePage(): void {
     const pageId = this.value();
 
-    if (pageId === '' || this.lookups.has(pageId) || this.pageWithTitle(pageId)) return;
+    if (pageId === '' || this.lookups.has(pageId) || this.loadedPage(pageId)) return;
 
     this.lookUpPage(pageId, 'loading');
   }
@@ -192,14 +199,14 @@ export default class SelectPageSettingComponent<
         'pages',
         pageId,
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        { fields: { pages: 'title,slug' } as unknown as string[] },
+        { fields: { pages: pageFields.join(',') } as unknown as string[] },
         // For a 500 on a debug forum, core's error modal replaces the modal stack; the field shows the failure.
         { errorHandler: () => {} }
       )
       .then(
         () => {
           // Show falls back to the slug, so a bare id can resolve to another page.
-          if (this.pageWithTitle(pageId)) {
+          if (this.loadedPage(pageId)) {
             // The store record is the cache; once Model.delete() removes it, the next draw looks the page up.
             this.lookups.delete(pageId);
           } else {

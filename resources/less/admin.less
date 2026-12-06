@@ -73,6 +73,34 @@
   text-overflow: ellipsis;
 }
 
+.PageSelectionModal-list .Button-labelText {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.PageSelectionModal-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.PageSelectionModal-list .badges,
+.SelectPageSettingComponent-current .badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  vertical-align: middle;
+
+  &:empty {
+    display: none;
+  }
+
+  .Badge {
+    .Badge--size(18px);
+  }
+}
+
 // AdminNav.less sets every .Dropdown-menu to height: 70vh on phones.
 @media @phone {
   .PageSelectionModal .PageSelectionModal-list {

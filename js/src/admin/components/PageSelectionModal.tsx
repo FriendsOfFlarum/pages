@@ -4,11 +4,15 @@ import Button from 'flarum/common/components/Button';
 import InfoTile from 'flarum/common/components/InfoTile';
 import Input from 'flarum/common/components/Input';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import listItems from 'flarum/common/helpers/listItems';
 import classList from 'flarum/common/utils/classList';
 import { debounce } from 'flarum/common/utils/throttleDebounce';
 
 import type Mithril from 'mithril';
 import type Page from '../../common/models/Page';
+
+// The page attributes the picker and the page field render.
+export const pageFields = ['title', 'slug', 'isHidden', 'isRestricted'];
 
 export interface IPageSelectionModalAttrs extends IInternalModalAttrs {
   selectedPageId: string;
@@ -105,7 +109,9 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return (
       <li className={classList({ active: selected })} aria-current={selected ? 'true' : undefined}>
         <Button icon={selected ? 'fas fa-check' : true} helperText={page.slug()} onclick={() => this.select(page)}>
-          {page.title()}
+          <span className="PageSelectionModal-title">{page.title()}</span>
+          {/* A <button> allows only phrasing content, so no <ul> as core uses elsewhere. */}
+          <span className="badges">{listItems(page.badges().toArray(), 'span')}</span>
         </Button>
       </li>
     );
@@ -206,7 +212,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         {
           filter: { q: query },
           // Core types fields as string[], but the JSON:API server reads fields[<type>].
-          fields: { pages: 'title,slug' } as unknown as string[],
+          fields: { pages: pageFields.join(',') } as unknown as string[],
           page: { offset: search.pages.length, total: 0 },
         },
         undefined,
