@@ -9,7 +9,7 @@ export default function addPageSelectionSettingComponent() {
     items.add('fof-pages.select-page', (attrs: IFormGroupAttrs & { bidi: Stream<string> }) => {
       const { bidi, ...fieldAttrs } = attrs;
 
-      return <SelectPageSettingComponent {...fieldAttrs} settingValue={bidi} />;
+      return <SelectPageSettingComponent {...fieldAttrs} />;
     });
   });
 }

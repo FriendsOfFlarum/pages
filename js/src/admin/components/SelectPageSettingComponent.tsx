@@ -13,7 +13,7 @@ import type Stream from 'flarum/common/utils/Stream';
 import type Page from '../../common/models/Page';
 
 export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
-  settingValue: Stream<string>;
+  stream: Stream<string>;
   containerClassName?: string;
   disabled?: boolean;
 }
@@ -45,16 +45,19 @@ export default class SelectPageSettingComponent<
 
     return (
       <div className={classList('Form-group SelectPageSettingComponent', this.attrs.containerClassName)} role="group" aria-labelledby={this.labelId}>
-        <label id={this.labelId}>{this.attrs.label}</label>
+        <div id={this.labelId} className="FieldSet-label">
+          {this.attrs.label}
+        </div>
         {this.attrs.help && (
           <div id={this.helpTextId} className="helpText">
             {this.attrs.help}
           </div>
         )}
         <div className="SelectPageSettingComponent-current">
-          <span id={this.currentPageElementId} aria-live="polite">
+          <div id={this.currentPageElementId} aria-live="polite">
             {this.currentPageView(value)}
-          </span>
+          </div>
+          {this.loadingView(value)}
           {this.retryButtonView(value)}
         </div>
         <div className="Form-group Form-controls">
@@ -85,19 +88,24 @@ export default class SelectPageSettingComponent<
     const page = this.pageWithTitle(value);
 
     if (page) {
-      return page.title() as string;
+      return [page.title(), ' ', <span className="helpText">{page.slug()}</span>];
     }
 
-    if (this.lookups.get(value) === 'deleted') {
+    const lookup = this.lookups.get(value);
+
+    // A spinner is the status meanwhile; the emptied text lets a renewed failure be announced again.
+    if (lookup === 'loading' || lookup === 'retrying') return null;
+
+    if (lookup === 'deleted') {
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    if (this.lookups.get(value) === 'failed') {
-      return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
-    }
+    return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
+  }
 
-    // The Retry button shows the spinner; the emptied text lets a renewed failure be announced again.
-    if (this.lookups.get(value) === 'retrying') return null;
+  // Outside the live region: LoadingIndicator is a role="status" of its own.
+  protected loadingView(value: string): Mithril.Children {
+    if (this.lookups.get(value) !== 'loading' || this.pageWithTitle(value)) return null;
 
     return <LoadingIndicator size="small" display="inline" />;
   }
@@ -131,14 +139,14 @@ export default class SelectPageSettingComponent<
       PageSelectionModal,
       {
         selectedPageId: value,
-        onsubmit: (page: Page) => this.attrs.settingValue(page.id()!),
+        onsubmit: (page: Page) => this.attrs.stream(page.id()!),
       },
       true
     );
   }
 
   protected clear(): void {
-    this.attrs.settingValue('');
+    this.attrs.stream('');
     m.redraw.sync();
     this.focusChooseButton();
   }
@@ -158,7 +166,7 @@ export default class SelectPageSettingComponent<
 
   protected value(): string {
     // Numeric PHP setting defaults reach the stream as numbers.
-    return String(this.attrs.settingValue() ?? '');
+    return String(this.attrs.stream() ?? '');
   }
 
   // A record fetched elsewhere with a sparse fieldset may lack the title.
@@ -184,7 +192,7 @@ export default class SelectPageSettingComponent<
         'pages',
         pageId,
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        { fields: { pages: 'title' } as unknown as string[] },
+        { fields: { pages: 'title,slug' } as unknown as string[] },
         // For a 500 on a debug forum, core's error modal replaces the modal stack; the field shows the failure.
         { errorHandler: () => {} }
       )
