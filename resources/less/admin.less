@@ -68,18 +68,27 @@
   overflow-wrap: anywhere;
 }
 
-.PageSelectionModal-list .Button-helperText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.PageSelectionModal-list .Button-labelText {
+.PageSelectionModal-list > li {
   display: flex;
   align-items: center;
-  gap: 6px;
+
+  > button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .badges {
+    padding-inline-end: 15px;
+  }
+
+  // The badges sit beside the button, so the row takes the button's highlight.
+  &:has(> button:hover),
+  &.active {
+    background: var(--control-bg);
+  }
 }
 
-.PageSelectionModal-title {
+.PageSelectionModal-list .Button-helperText {
   overflow: hidden;
   text-overflow: ellipsis;
 }

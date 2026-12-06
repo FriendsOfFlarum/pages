@@ -6,13 +6,13 @@ import Input from 'flarum/common/components/Input';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import listItems from 'flarum/common/helpers/listItems';
 import classList from 'flarum/common/utils/classList';
+import generateElementId from 'flarum/common/utils/generateElementId';
 import { debounce } from 'flarum/common/utils/throttleDebounce';
+import { pageFieldset } from '../utils/pageFieldset';
 
 import type Mithril from 'mithril';
+import type ModalManagerState from 'flarum/common/states/ModalManagerState';
 import type Page from '../../common/models/Page';
-
-// The page attributes the picker and the page field render.
-export const pageFields = ['title', 'slug', 'isHidden', 'isRestricted'];
 
 export interface IPageSelectionModalAttrs extends IInternalModalAttrs {
   selectedPageId: string;
@@ -30,11 +30,15 @@ interface PageSearch {
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
   protected query = '';
   protected searches = new Map<string, PageSearch>();
+  protected scheduleSearch = debounce(250, () => this.search(this.searchQuery()));
+  protected openedAs: ModalManagerState['modal'] = null;
+  protected readonly badgesIdPrefix = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
 
-    this.search(this.query);
+    this.openedAs = this.attrs.state.modal;
+    this.search(this.searchQuery());
   }
 
   onremove(vnode: Mithril.VnodeDOM<CustomAttrs, this>) {
@@ -48,7 +52,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   title() {
-    return app.translator.trans('fof-pages.admin.select_page_setting.modal_title');
+    return app.translator.trans('fof-pages.admin.page_selection_modal.title');
   }
 
   onready() {
@@ -64,8 +68,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
           <Input
             type="search"
             clearable
-            ariaLabel={app.translator.trans('fof-pages.admin.select_page_setting.search_placeholder', {}, true)}
-            placeholder={app.translator.trans('fof-pages.admin.select_page_setting.search_placeholder', {}, true)}
+            ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
+            placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
             value={this.query}
             inputAttrs={{ className: 'PageSelectionModal-search' }}
             onchange={(query: string) => {
@@ -88,9 +92,13 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
+  protected searchQuery(): string {
+    return this.query.trim();
+  }
+
   protected currentSearch(): PageSearch {
     // No entry yet: the debounced search for this query has not started.
-    return this.searches.get(this.query) ?? { pages: [], hasMore: false, loading: true, failed: false };
+    return this.searches.get(this.searchQuery()) ?? { pages: [], hasMore: false, loading: true, failed: false };
   }
 
   protected listView(search: PageSearch): Mithril.Children {
@@ -105,14 +113,25 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
   protected pageItem(page: Page): Mithril.Children {
     const selected = page.id() === this.attrs.selectedPageId;
+    const badges = page.badges().toArray();
+    const badgesId = `${this.badgesIdPrefix}-${page.id()}`;
 
     return (
-      <li className={classList({ active: selected })} aria-current={selected ? 'true' : undefined}>
-        <Button icon={selected ? 'fas fa-check' : true} helperText={page.slug()} onclick={() => this.select(page)}>
-          <span className="PageSelectionModal-title">{page.title()}</span>
-          {/* A <button> allows only phrasing content, so no <ul> as core uses elsewhere. */}
-          <span className="badges">{listItems(page.badges().toArray(), 'span')}</span>
+      <li className={classList({ active: selected })}>
+        <Button
+          icon={selected ? 'fas fa-check' : true}
+          helperText={page.slug()}
+          aria-current={selected ? 'true' : undefined}
+          aria-describedby={badges.length ? badgesId : undefined}
+          onclick={() => this.select(page)}
+        >
+          {page.title()}
         </Button>
+        {badges.length > 0 && (
+          <ul id={badgesId} className="badges">
+            {listItems(badges)}
+          </ul>
+        )}
       </li>
     );
   }
@@ -125,12 +144,12 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     if (search.loading || search.failed) return null;
 
     if (!search.pages.length) {
-      return <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.select_page_setting.empty_text')}</InfoTile>;
+      return <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.page_selection_modal.empty_text')}</InfoTile>;
     }
 
     return (
       <span className="visually-hidden">
-        {app.translator.trans('fof-pages.admin.select_page_setting.results_text', { count: search.pages.length })}
+        {app.translator.trans('fof-pages.admin.page_selection_modal.results_text', { count: search.pages.length })}
       </span>
     );
   }
@@ -140,7 +159,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
     return (
       <InfoTile icon="fas fa-exclamation-circle" role="alert">
-        {app.translator.trans('fof-pages.admin.select_page_setting.search_error')}
+        {app.translator.trans('fof-pages.admin.page_selection_modal.search_error')}
       </InfoTile>
     );
   }
@@ -148,7 +167,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   protected loadMoreView(search: PageSearch): Mithril.Children {
     if (!search.failed && !search.hasMore) return null;
 
-    // Button's loading drops onclick but sets no disabled attribute, so the button keeps focus.
+    // Not disabled while loading, so the button keeps the focus; aria-disabled tells assistive technology instead.
     return (
       <Button
         className="Button"
@@ -158,18 +177,24 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         onclick={(event: MouseEvent) => this.loadMore(event.currentTarget as HTMLElement)}
       >
         {search.failed
-          ? app.translator.trans('fof-pages.admin.select_page_setting.retry_button')
-          : app.translator.trans('fof-pages.admin.select_page_setting.load_more_button')}
+          ? app.translator.trans('fof-pages.admin.page_selection_modal.retry_button')
+          : app.translator.trans('fof-pages.admin.page_selection_modal.load_more_button')}
       </Button>
     );
   }
 
+  /** Topmost modal and not fading out. */
+  protected isOpen(): boolean {
+    return this.attrs.state.modal === this.openedAs && !this.element.classList.contains('out');
+  }
+
   protected select(page: Page): void {
+    // The fading dialog still takes clicks after the user dismissed it.
+    if (!this.isOpen()) return;
+
     this.attrs.onsubmit(page);
     this.hide();
   }
-
-  protected scheduleSearch = debounce(250, () => this.search(this.query));
 
   protected search(query: string): void {
     const search = this.searches.get(query);
@@ -179,14 +204,14 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected loadMore(control: HTMLElement): void {
-    const query = this.query;
+    const query = this.searchQuery();
     const search = this.currentSearch();
 
     // The click can land before the redraw that drops the button's onclick.
     if (search.loading) return;
 
     this.load(query).then((loaded) => {
-      if (!loaded || query !== this.query || document.activeElement !== control) return;
+      if (!loaded || query !== this.searchQuery() || document.activeElement !== control) return;
 
       m.redraw.sync();
 
@@ -211,12 +236,11 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         'pages',
         {
           filter: { q: query },
-          // Core types fields as string[], but the JSON:API server reads fields[<type>].
-          fields: { pages: pageFields.join(',') } as unknown as string[],
+          fields: pageFieldset,
           page: { offset: search.pages.length, total: 0 },
         },
         undefined,
-        // For a 500 on a debug forum, core's error modal replaces the modal stack; the modal shows the failure.
+        // The picker shows the failure; core's debug error modal would replace the modal stack.
         { errorHandler: () => {} }
       )
       .then(

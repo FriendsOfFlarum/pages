@@ -1,19 +1,22 @@
 import app from 'flarum/admin/app';
-import Component from 'flarum/common/Component';
+import Component, { type ComponentAttrs } from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import listItems from 'flarum/common/helpers/listItems';
 import classList from 'flarum/common/utils/classList';
 import generateElementId from 'flarum/common/utils/generateElementId';
-import PageSelectionModal, { pageFields } from './PageSelectionModal';
+import PageSelectionModal from './PageSelectionModal';
+import { pageFields, pageFieldset } from '../utils/pageFieldset';
 
 import type Mithril from 'mithril';
-import type { CommonFieldOptions } from 'flarum/common/components/FormGroup';
 import type RequestError from 'flarum/common/utils/RequestError';
 import type Stream from 'flarum/common/utils/Stream';
 import type Page from '../../common/models/Page';
 
-export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
+export interface ISelectPageSettingComponentAttrs extends ComponentAttrs {
+  label?: Mithril.Children;
+  help?: Mithril.Children;
+  className?: string;
   stream: Stream<string>;
   containerClassName?: string;
   disabled?: boolean;
@@ -25,6 +28,8 @@ export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
 > extends Component<CustomAttrs> {
   protected lookups = new Map<string, PageLookup>();
+  // The value whose lookup outcome the status region announces.
+  protected announcedPageId: string | null = null;
   protected readonly labelId = generateElementId();
   protected readonly currentPageElementId = generateElementId();
   protected readonly helpTextId = generateElementId();
@@ -55,8 +60,9 @@ export default class SelectPageSettingComponent<
           </div>
         )}
         <div className="SelectPageSettingComponent-current">
-          <div id={this.currentPageElementId} aria-live="polite">
-            {this.currentPageView(value)}
+          <div id={this.currentPageElementId}>{this.currentPageView(value)}</div>
+          <div role="status" className="visually-hidden">
+            {this.announcedPageId === value && this.currentPageView(value)}
           </div>
           {this.loadingView(value)}
           {this.retryButtonView(value)}
@@ -100,7 +106,6 @@ export default class SelectPageSettingComponent<
 
     const lookup = this.lookups.get(value);
 
-    // A spinner is the status meanwhile; the emptied text lets a renewed failure be announced again.
     if (lookup === 'loading' || lookup === 'retrying') return null;
 
     if (lookup === 'deleted') {
@@ -110,7 +115,6 @@ export default class SelectPageSettingComponent<
     return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
   }
 
-  // Outside the live region: LoadingIndicator is a role="status" of its own.
   protected loadingView(value: string): Mithril.Children {
     if (this.lookups.get(value) !== 'loading' || this.loadedPage(value)) return null;
 
@@ -124,7 +128,6 @@ export default class SelectPageSettingComponent<
 
     const retrying = lookup === 'retrying';
 
-    // Button's loading drops onclick but sets no disabled attribute, so the button keeps focus.
     return (
       <Button
         className="Button Button--link"
@@ -162,6 +165,8 @@ export default class SelectPageSettingComponent<
     this.lookUpPage(pageId, 'retrying').then(() => {
       if (this.lookups.get(pageId) === 'failed' || document.activeElement !== retryButton) return;
 
+      // Choose's description reads the outcome out once it has the focus.
+      this.announcedPageId = null;
       m.redraw.sync();
       this.focusChooseButton();
     });
@@ -186,6 +191,8 @@ export default class SelectPageSettingComponent<
   protected resolvePage(): void {
     const pageId = this.value();
 
+    if (this.announcedPageId !== pageId) this.announcedPageId = null;
+
     if (pageId === '' || this.lookups.has(pageId) || this.loadedPage(pageId)) return;
 
     this.lookUpPage(pageId, 'loading');
@@ -193,14 +200,15 @@ export default class SelectPageSettingComponent<
 
   protected lookUpPage(pageId: string, lookup: 'loading' | 'retrying'): Promise<void> {
     this.lookups.set(pageId, lookup);
+    // Emptying the status region lets a renewed failure be announced again.
+    this.announcedPageId = null;
 
     return app.store
       .find<Page>(
         'pages',
         pageId,
-        // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        { fields: { pages: pageFields.join(',') } as unknown as string[] },
-        // For a 500 on a debug forum, core's error modal replaces the modal stack; the field shows the failure.
+        { fields: pageFieldset },
+        // The field shows the failure.
         { errorHandler: () => {} }
       )
       .then(
@@ -212,10 +220,12 @@ export default class SelectPageSettingComponent<
           } else {
             this.lookups.set(pageId, 'deleted');
           }
+          this.announcedPageId = pageId;
           m.redraw();
         },
         (error: RequestError) => {
           this.lookups.set(pageId, error.status === 404 ? 'deleted' : 'failed');
+          this.announcedPageId = pageId;
           m.redraw();
         }
       );

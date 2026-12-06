@@ -53,9 +53,15 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream<string>`), and optionally `disabled` (disables both buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button).
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream<string>`), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button).
 
-To use the picker without the field, open `ext:fof/pages/admin/components/PageSelectionModal` with `selectedPageId` (the id of the page to mark as selected, or an empty string) and `onsubmit`, which receives the chosen `Page` model before the modal closes.
+To use the picker without the field, open `ext:fof/pages/admin/components/PageSelectionModal` with `selectedPageId` (the id of the page to mark as selected, or an empty string) and `onsubmit`, which receives the chosen `Page` model before the modal closes:
+
+```ts
+app.modal.show(PageSelectionModal, { selectedPageId, onsubmit }, true);
+```
+
+The third argument `true` stacks the picker, so a modal it is opened from stays open underneath; without it the picker replaces that modal.
 
 The chosen page may have been deleted, hidden or restricted since, so read the setting in PHP by looking the page up with the actor's visibility. `$page` is `null` when no page is chosen, or the page is gone or not visible to the actor:
 
