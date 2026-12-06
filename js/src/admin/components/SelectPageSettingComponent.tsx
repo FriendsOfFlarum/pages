@@ -23,7 +23,7 @@ export default class SelectPageSettingComponent<
 > extends Component<CustomAttrs> {
   protected lookups = new Map<string, PageLookup>();
   protected readonly labelId = generateElementId();
-  protected readonly currentPageId = generateElementId();
+  protected readonly currentPageElementId = generateElementId();
   protected readonly helpTextId = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
@@ -49,13 +49,13 @@ export default class SelectPageSettingComponent<
             {this.attrs.help}
           </div>
         )}
-        <div id={this.currentPageId} className="SelectPageSettingComponent-current">
+        <div id={this.currentPageElementId} className="SelectPageSettingComponent-current">
           {this.currentPageView(value)}
         </div>
         <Button
           className="Button"
           icon="fas fa-file-alt"
-          aria-describedby={this.attrs.help ? `${this.currentPageId} ${this.helpTextId}` : this.currentPageId}
+          aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
           disabled={this.attrs.disabled}
           onclick={() => this.choose(value)}
         >
