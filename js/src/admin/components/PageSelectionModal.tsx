@@ -86,7 +86,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
     return (
       <li className={classList({ active: selected })} aria-current={selected ? 'true' : undefined}>
-        <Button icon={selected ? 'fas fa-check' : true} onclick={() => this.select(page)}>
+        <Button icon={selected ? 'fas fa-check' : true} helperText={page.slug()} onclick={() => this.select(page)}>
           {page.title()}
         </Button>
       </li>
@@ -132,7 +132,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
       .find<Page[]>('pages', {
         filter: { q: query },
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        fields: { pages: 'title' } as unknown as string[],
+        fields: { pages: 'title,slug' } as unknown as string[],
         page: { offset: loadedPages.length, total: 0 },
       })
       .then((pages) => {
