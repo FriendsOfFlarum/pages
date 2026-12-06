@@ -79,7 +79,7 @@ export default class SelectPageSettingComponent<
       return app.translator.trans('fof-pages.admin.select_page_setting.none_label');
     }
 
-    const page = app.store.getById<Page>('pages', value);
+    const page = this.pageWithTitle(value);
 
     if (page) {
       return page.title() as string;
@@ -113,10 +113,17 @@ export default class SelectPageSettingComponent<
     return String(this.attrs.settingValue() ?? '');
   }
 
+  // A record fetched elsewhere with a sparse fieldset may lack the title.
+  protected pageWithTitle(pageId: string): Page | undefined {
+    const page = app.store.getById<Page>('pages', pageId);
+
+    return page?.title() === undefined ? undefined : page;
+  }
+
   protected resolvePage(): void {
     const pageId = this.value();
 
-    if (pageId === '' || this.lookups.has(pageId) || app.store.getById('pages', pageId)) return;
+    if (pageId === '' || this.lookups.has(pageId) || this.pageWithTitle(pageId)) return;
 
     this.lookups.set(pageId, 'loading');
 
