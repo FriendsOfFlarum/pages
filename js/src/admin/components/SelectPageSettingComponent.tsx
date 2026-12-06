@@ -21,7 +21,6 @@ type PageLookup = 'loading' | 'deleted' | 'failed';
 export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
 > extends Component<CustomAttrs> {
-  /** Saved ids not in the store, by how their request went. */
   protected lookups: Record<string, PageLookup> = {};
   protected readonly labelId = generateElementId();
   protected readonly currentPageId = generateElementId();
