@@ -143,12 +143,18 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     this.failedQueries.delete(query);
 
     app.store
-      .find<Page[]>('pages', {
-        filter: { q: query },
-        // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        fields: { pages: 'title,slug' } as unknown as string[],
-        page: { offset: loadedPages.length, total: 0 },
-      })
+      .find<Page[]>(
+        'pages',
+        {
+          filter: { q: query },
+          // Core types fields as string[], but the JSON:API server reads fields[<type>].
+          fields: { pages: 'title,slug' } as unknown as string[],
+          page: { offset: loadedPages.length, total: 0 },
+        },
+        undefined,
+        // Core's handler would replace the modal stack; the modal shows the failure itself.
+        { errorHandler: () => {} }
+      )
       .then(
         (pages) => {
           this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });

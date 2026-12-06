@@ -126,8 +126,8 @@ export default class SelectPageSettingComponent<
         pageId,
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
         { fields: { pages: 'title' } as unknown as string[] },
-        // false hands every status but 404 back to core's alert.
-        { errorHandler: (error: RequestError) => (error.status === 404 ? undefined : false) }
+        // Core's handler would replace the modal stack; the field shows the failure itself.
+        { errorHandler: () => {} }
       )
       .then(
         () => {
