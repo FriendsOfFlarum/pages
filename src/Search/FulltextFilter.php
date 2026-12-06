@@ -23,11 +23,17 @@ class FulltextFilter extends AbstractFulltextFilter
     public function search(SearchState $state, string $value): void
     {
         $query = $state->getQuery();
+        $value = $this->escapeLikeString($value);
 
         match ($query->getConnection()->getDriverName()) {
             'pgsql' => $query->where('pages.title', 'ilike', "%$value%"),
-            'sqlite' => $query->whereRaw('LOWER(pages.title) LIKE ?', ['%'.strtolower($value).'%']),
+            'sqlite' => $query->whereRaw('LOWER(pages.title) LIKE ? ESCAPE ?', ['%'.strtolower($value).'%', '\\']),
             default => $query->where('pages.title', 'like', "%$value%"),
         };
+    }
+
+    private function escapeLikeString(string $string): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $string);
     }
 }

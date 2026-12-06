@@ -55,6 +55,35 @@ class SearchPagesTest extends TestCase
     }
 
     #[Test]
+    public function percent_in_query_matches_only_a_literal_percent(): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 4, 'title' => '50% off', 'slug' => 'sale', 'content' => '<t>Sale</t>', 'is_hidden' => false],
+                ['id' => 5, 'title' => '500 errors', 'slug' => 'errors', 'content' => '<t>Errors</t>', 'is_hidden' => false],
+            ],
+        ]);
+
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => '50%']])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals([4], $this->ids($response->getBody()));
+    }
+
+    #[Test]
+    public function underscore_in_query_matches_only_a_literal_underscore(): void
+    {
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => '_']])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals([], $this->ids($response->getBody()));
+    }
+
+    #[Test]
     public function without_query_every_page_is_listed(): void
     {
         $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1]));
