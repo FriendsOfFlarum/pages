@@ -53,7 +53,7 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`), and optionally `disabled`, which disables both buttons.
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`), and optionally `disabled`, which disables both buttons, `containerClassName` for classes on the wrapper and `className` for classes on the Choose button.
 
 ### Links
 
