@@ -52,20 +52,22 @@ export default class SelectPageSettingComponent<
         <div id={this.currentPageElementId} className="SelectPageSettingComponent-current">
           {this.currentPageView(value)}
         </div>
-        <Button
-          className="Button"
-          icon="fas fa-file-alt"
-          aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
-          disabled={this.attrs.disabled}
-          onclick={() => this.choose(value)}
-        >
-          {app.translator.trans('fof-pages.admin.select_page_setting.choose_button')}
-        </Button>
-        {value !== '' && (
-          <Button className="Button Button--link" disabled={this.attrs.disabled} onclick={() => this.attrs.settingValue('')}>
-            {app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+        <div className="Form-group Form-controls">
+          <Button
+            className="Button"
+            icon="fas fa-file-alt"
+            aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
+            disabled={this.attrs.disabled}
+            onclick={() => this.choose(value)}
+          >
+            {app.translator.trans('fof-pages.admin.select_page_setting.choose_button')}
           </Button>
-        )}
+          {value !== '' && (
+            <Button className="Button Button--link" disabled={this.attrs.disabled} onclick={() => this.attrs.settingValue('')}>
+              {app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
