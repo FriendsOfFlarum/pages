@@ -26,9 +26,15 @@ fof-pages:
     permissions:
       restricted: View restricted pages
     select_page_setting:
-      none_label: No page
+      choose_button: Choose page
+      clear_button: Clear
       deleted_label: "(deleted page)"
-      load_error: Could not load the pages.
+      empty_text: No pages found.
+      load_error: Could not load the page.
+      load_more_button: Load more
+      modal_title: Choose a page
+      none_label: No page
+      search_placeholder: Search by title
     badges:
       hidden: Draft
       restricted: Restricted

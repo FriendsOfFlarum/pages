@@ -1,13 +1,13 @@
 import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
-import Icon from 'flarum/common/components/Icon';
+import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import generateElementId from 'flarum/common/utils/generateElementId';
-import withAttr from 'flarum/common/utils/withAttr';
+import PageSelectionModal from './PageSelectionModal';
 
 import type Mithril from 'mithril';
 import type { CommonFieldOptions } from 'flarum/common/components/FormGroup';
-import type { ApiResponsePlural } from 'flarum/common/Store';
+import type RequestError from 'flarum/common/utils/RequestError';
 import type Stream from 'flarum/common/utils/Stream';
 import type Page from '../../common/models/Page';
 
@@ -16,94 +16,125 @@ export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
   disabled?: boolean;
 }
 
+type PageLookup = 'loading' | 'deleted' | 'failed';
+
 export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
 > extends Component<CustomAttrs> {
-  protected pages: Page[] = [];
-  protected loaded = false;
-  protected loadFailed = false;
-  protected readonly inputId = generateElementId();
+  /** Saved ids not in the store, by how their request went. */
+  protected lookups: Record<string, PageLookup> = {};
+  protected readonly labelId = generateElementId();
+  protected readonly currentPageId = generateElementId();
   protected readonly helpTextId = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
 
-    this.loadPages(0).then(() => {
-      if (this.loadFailed) return;
+    this.resolvePage();
+  }
 
-      this.loaded = true;
-      m.redraw();
-    });
+  onbeforeupdate(vnode: Mithril.VnodeDOM<CustomAttrs, this>) {
+    super.onbeforeupdate(vnode);
+
+    this.resolvePage();
   }
 
   view() {
+    const value = this.value();
+
     return (
-      <div className="Form-group SelectPageSettingComponent">
-        <label for={this.inputId}>{this.attrs.label}</label>
+      <div className="Form-group SelectPageSettingComponent" role="group" aria-labelledby={this.labelId}>
+        <label id={this.labelId}>{this.attrs.label}</label>
         {this.attrs.help && (
           <div id={this.helpTextId} className="helpText">
             {this.attrs.help}
           </div>
         )}
-        {this.fieldView()}
+        <div id={this.currentPageId} className="SelectPageSettingComponent-current">
+          {this.currentPageView(value)}
+        </div>
+        <Button
+          className="Button"
+          icon="fas fa-file-alt"
+          aria-describedby={this.attrs.help ? `${this.currentPageId} ${this.helpTextId}` : this.currentPageId}
+          disabled={this.attrs.disabled}
+          onclick={() => this.choose(value)}
+        >
+          {app.translator.trans('fof-pages.admin.select_page_setting.choose_button')}
+        </Button>
+        {value !== '' && (
+          <Button className="Button Button--link" disabled={this.attrs.disabled} onclick={() => this.attrs.settingValue('')}>
+            {app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+          </Button>
+        )}
       </div>
     );
   }
 
-  protected fieldView(): Mithril.Children {
-    if (this.loadFailed) {
-      return <p className="SelectPageSettingComponent-error">{app.translator.trans('fof-pages.admin.select_page_setting.load_error')}</p>;
+  protected currentPageView(value: string): Mithril.Children {
+    if (value === '') {
+      return app.translator.trans('fof-pages.admin.select_page_setting.none_label');
     }
 
-    if (!this.loaded) {
-      return <LoadingIndicator size="small" display="inline" />;
+    const page = app.store.getById<Page>('pages', value);
+
+    if (page) {
+      return page.title() as string;
     }
 
-    // Numeric PHP setting defaults reach the stream as numbers.
-    const value = String(this.attrs.settingValue() ?? '');
-    const isDeletedPage = value !== '' && !this.pages.some((page) => page.id() === value);
+    if (this.lookups[value] === 'deleted') {
+      return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
+    }
 
-    // Not core's Select: Object.keys() order puts numeric ids before the empty "none" value.
-    return (
-      <span className="Select">
-        <select
-          id={this.inputId}
-          aria-describedby={this.attrs.help ? this.helpTextId : undefined}
-          className="Select-input FormControl"
-          value={value}
-          onchange={withAttr('value', this.attrs.settingValue)}
-          disabled={this.attrs.disabled}
-        >
-          <option value="">{app.translator.trans('fof-pages.admin.select_page_setting.none_label')}</option>
-          {isDeletedPage && <option value={value}>{app.translator.trans('fof-pages.admin.select_page_setting.deleted_label')}</option>}
-          {this.pages.map((page) => (
-            <option value={page.id()}>{page.title()}</option>
-          ))}
-        </select>
-        <Icon name="fas fa-sort" className="Select-caret" />
-      </span>
+    if (this.lookups[value] === 'failed') {
+      return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
+    }
+
+    return <LoadingIndicator size="small" display="inline" />;
+  }
+
+  protected choose(value: string): void {
+    // Stacked: the field may itself sit in a settings modal.
+    app.modal.show(
+      PageSelectionModal,
+      {
+        selectedPageId: value,
+        onsubmit: (page: Page) => this.attrs.settingValue(page.id()!),
+      },
+      true
     );
   }
 
-  protected async loadPages(offset: number): Promise<void> {
-    let pages: ApiResponsePlural<Page>;
+  protected value(): string {
+    // Numeric PHP setting defaults reach the stream as numbers.
+    return String(this.attrs.settingValue() ?? '');
+  }
 
-    try {
-      pages = await app.store.find<Page[]>('pages', {
+  protected resolvePage(): void {
+    const pageId = this.value();
+
+    if (pageId === '' || pageId in this.lookups || app.store.getById('pages', pageId)) return;
+
+    this.lookups[pageId] = 'loading';
+
+    app.store
+      .find<Page>(
+        'pages',
+        pageId,
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
-        fields: { pages: 'title' } as unknown as string[],
-        page: { limit: 50, offset },
-      });
-    } catch {
-      this.loadFailed = true;
-      m.redraw();
-      return;
-    }
-
-    this.pages.push(...pages);
-
-    if (pages.payload.links?.next) {
-      await this.loadPages(offset + pages.length);
-    }
+        { fields: { pages: 'title' } as unknown as string[] },
+        // false hands every status but 404 back to core's alert.
+        { errorHandler: (error: RequestError) => (error.status === 404 ? undefined : false) }
+      )
+      .then(
+        () => {
+          delete this.lookups[pageId];
+          m.redraw();
+        },
+        (error: RequestError) => {
+          this.lookups[pageId] = error.status === 404 ? 'deleted' : 'failed';
+          m.redraw();
+        }
+      );
   }
 }
