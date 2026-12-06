@@ -13,6 +13,7 @@ import type Page from '../../common/models/Page';
 
 export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
   settingValue: Stream<string>;
+  disabled?: boolean;
 }
 
 export default class SelectPageSettingComponent<
@@ -71,6 +72,7 @@ export default class SelectPageSettingComponent<
           className="Select-input FormControl"
           value={value}
           onchange={withAttr('value', this.attrs.settingValue)}
+          disabled={this.attrs.disabled}
         >
           <option value="">{app.translator.trans('fof-pages.admin.select_page_setting.none_label')}</option>
           {isDeletedPage && <option value={value}>{app.translator.trans('fof-pages.admin.select_page_setting.deleted_label')}</option>}
