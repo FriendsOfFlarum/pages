@@ -63,6 +63,48 @@ class SearchPagesTest extends TestCase
         $this->assertEquals([1], $this->ids($response->getBody()));
     }
 
+    #[Test]
+    public function following_next_links_without_total_lists_every_match_once(): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ...array_map(
+                    fn (int $id) => ['id' => $id, 'title' => "Chapter $id", 'slug' => "chapter-$id", 'content' => '<t>Chapter</t>', 'is_hidden' => false],
+                    range(101, 140)
+                ),
+                ['id' => 200, 'title' => 'Glossary', 'slug' => 'glossary', 'content' => '<t>Glossary</t>', 'is_hidden' => false],
+            ],
+        ]);
+
+        $query = ['filter' => ['q' => 'Chapter'], 'page' => ['offset' => 0, 'total' => 0]];
+        $ids = [];
+        $pageSizes = [];
+
+        // Two full pages: the last one must not link to an empty third.
+        while ($query !== null && count($pageSizes) < 3) {
+            $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams($query));
+            $body = (string) $response->getBody();
+
+            $this->assertEquals(200, $response->getStatusCode(), $body);
+
+            $pageIds = $this->ids($body);
+            $ids = [...$ids, ...$pageIds];
+            $pageSizes[] = count($pageIds);
+
+            $next = json_decode($body, true)['links']['next'] ?? null;
+            $query = null;
+
+            if ($next !== null) {
+                parse_str((string) parse_url($next, PHP_URL_QUERY), $query);
+            }
+        }
+
+        $this->assertSame([20, 20], $pageSizes);
+
+        sort($ids);
+        $this->assertSame(range(101, 140), $ids);
+    }
+
     /**
      * @return list<int>
      */
