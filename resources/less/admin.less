@@ -63,3 +63,34 @@
 .SelectPageSettingComponent-current {
   overflow-wrap: anywhere;
 }
+
+.PageSelectionModal-list {
+  margin: 0 0 10px;
+  padding: 8px 0;
+  list-style: none;
+  background: var(--body-bg);
+  border-radius: var(--border-radius);
+
+  > li > .Button {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: start;
+    border-radius: 0;
+    background: none;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--control-bg);
+    }
+  }
+
+  > .active > .Button {
+    background: var(--control-bg);
+  }
+
+  .Button-helperText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

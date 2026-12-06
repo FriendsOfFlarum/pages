@@ -76,7 +76,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     }
 
     return [
-      <ul className="PageSelectionModal-list Dropdown-menu Dropdown-menu--inline">{results.pages.map((page) => this.pageItem(page))}</ul>,
+      <ul className="PageSelectionModal-list">{results.pages.map((page) => this.pageItem(page))}</ul>,
       this.loadMoreView(results),
     ];
   }
@@ -86,7 +86,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
     return (
       <li className={classList({ active: selected })} aria-current={selected ? 'true' : undefined}>
-        <Button icon={selected ? 'fas fa-check' : true} helperText={page.slug()} onclick={() => this.select(page)}>
+        <Button className="Button" icon={selected ? 'fas fa-check' : true} helperText={page.slug()} onclick={() => this.select(page)}>
           {page.title()}
         </Button>
       </li>
