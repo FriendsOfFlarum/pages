@@ -22,7 +22,7 @@ composer update fof/pages
 
 ### For developers
 
-Other extensions can let an admin pick one page, or none, for a setting. The setting stores the page id, or an empty string for none. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
+Other extensions can let an admin pick one page, or none, for a setting. The field shows the chosen page's title with a button that opens a modal to search pages by title, and a button to clear the choice. The setting stores the page id, or an empty string for none. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
 
 ```ts
 import app from 'flarum/admin/app';
@@ -53,7 +53,7 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`), and optionally `disabled`.
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`), and optionally `disabled`, which disables both buttons.
 
 ### Links
 
