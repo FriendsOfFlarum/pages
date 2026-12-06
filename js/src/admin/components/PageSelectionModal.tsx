@@ -69,10 +69,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const results = this.results.get(this.query);
 
     if (!results) {
-      if (this.pendingQueries.has(this.query)) return <LoadingIndicator />;
-      if (this.failedQueries.has(this.query)) return this.searchErrorView();
-
-      return null;
+      return this.failedQueries.has(this.query) ? this.searchErrorView([]) : <LoadingIndicator />;
     }
 
     if (!results.pages.length) {
@@ -100,7 +97,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     }
 
     if (this.failedQueries.has(this.query)) {
-      return this.retryButton(results.pages);
+      return this.searchErrorView(results.pages);
     }
 
     if (!results.hasMore) {
@@ -114,19 +111,13 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
-  protected searchErrorView(): Mithril.Children {
+  protected searchErrorView(loadedPages: Page[]): Mithril.Children {
     return [
       <InfoTile icon="fas fa-exclamation-circle">{app.translator.trans('fof-pages.admin.select_page_setting.search_error')}</InfoTile>,
-      this.retryButton([]),
-    ];
-  }
-
-  protected retryButton(loadedPages: Page[]): Mithril.Children {
-    return (
       <Button className="Button" onclick={() => this.load(this.query, loadedPages)}>
         {app.translator.trans('fof-pages.admin.select_page_setting.retry_button')}
-      </Button>
-    );
+      </Button>,
+    ];
   }
 
   protected select(page: Page): void {
@@ -147,8 +138,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     };
 
     this.pendingQueries.add(query);
-    // The throttled trailing search runs outside a Mithril event handler.
-    m.redraw();
+    this.failedQueries.delete(query);
 
     app.store
       .find<Page[]>('pages', {
@@ -160,7 +150,6 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
       .then(
         (pages) => {
           this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
-          this.failedQueries.delete(query);
           settled();
         },
         () => {
