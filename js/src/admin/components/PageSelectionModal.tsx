@@ -51,6 +51,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
             type="search"
             className="FormControl PageSelectionModal-search"
             placeholder={app.translator.trans('fof-pages.admin.select_page_setting.search_placeholder', {}, true)}
+            aria-label={app.translator.trans('fof-pages.admin.select_page_setting.search_placeholder', {}, true)}
             value={this.query}
             oninput={withAttr('value', (query: string) => {
               this.query = query;
