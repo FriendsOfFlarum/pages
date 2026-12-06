@@ -22,6 +22,12 @@ class FulltextFilter extends AbstractFulltextFilter
 {
     public function search(SearchState $state, string $value): void
     {
-        $state->getQuery()->where('pages.title', 'like', "%$value%");
+        $query = $state->getQuery();
+
+        match ($query->getConnection()->getDriverName()) {
+            'pgsql' => $query->where('pages.title', 'ilike', "%$value%"),
+            'sqlite' => $query->whereRaw('LOWER(pages.title) LIKE ?', ['%'.strtolower($value).'%']),
+            default => $query->where('pages.title', 'like', "%$value%"),
+        };
     }
 }

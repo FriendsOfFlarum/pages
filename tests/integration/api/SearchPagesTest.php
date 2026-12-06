@@ -44,6 +44,17 @@ class SearchPagesTest extends TestCase
     }
 
     #[Test]
+    public function query_matches_a_title_in_any_case(): void
+    {
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => 'HOUSE']])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals([1], $this->ids($response->getBody()));
+    }
+
+    #[Test]
     public function without_query_every_page_is_listed(): void
     {
         $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1]));
