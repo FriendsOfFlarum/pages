@@ -21,7 +21,7 @@ type PageLookup = 'loading' | 'deleted' | 'failed';
 export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
 > extends Component<CustomAttrs> {
-  protected lookups: Record<string, PageLookup> = {};
+  protected lookups = new Map<string, PageLookup>();
   protected readonly labelId = generateElementId();
   protected readonly currentPageId = generateElementId();
   protected readonly helpTextId = generateElementId();
@@ -81,11 +81,11 @@ export default class SelectPageSettingComponent<
       return page.title() as string;
     }
 
-    if (this.lookups[value] === 'deleted') {
+    if (this.lookups.get(value) === 'deleted') {
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    if (this.lookups[value] === 'failed') {
+    if (this.lookups.get(value) === 'failed') {
       return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
     }
 
@@ -112,9 +112,9 @@ export default class SelectPageSettingComponent<
   protected resolvePage(): void {
     const pageId = this.value();
 
-    if (pageId === '' || pageId in this.lookups || app.store.getById('pages', pageId)) return;
+    if (pageId === '' || this.lookups.has(pageId) || app.store.getById('pages', pageId)) return;
 
-    this.lookups[pageId] = 'loading';
+    this.lookups.set(pageId, 'loading');
 
     app.store
       .find<Page>(
@@ -127,11 +127,11 @@ export default class SelectPageSettingComponent<
       )
       .then(
         () => {
-          delete this.lookups[pageId];
+          this.lookups.delete(pageId);
           m.redraw();
         },
         (error: RequestError) => {
-          this.lookups[pageId] = error.status === 404 ? 'deleted' : 'failed';
+          this.lookups.set(pageId, error.status === 404 ? 'deleted' : 'failed');
           m.redraw();
         }
       );

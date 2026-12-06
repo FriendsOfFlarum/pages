@@ -22,7 +22,7 @@ interface PageSearchResults {
 
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
   protected query = '';
-  protected results: Record<string, PageSearchResults> = {};
+  protected results = new Map<string, PageSearchResults>();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
@@ -63,7 +63,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected resultsView(): Mithril.Children {
-    const results = this.results[this.query];
+    const results = this.results.get(this.query);
 
     if (!results) {
       return this.loading ? <LoadingIndicator /> : null;
@@ -113,7 +113,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected search = throttle(500, () => {
-    if (this.results[this.query]) return;
+    if (this.results.has(this.query)) return;
 
     this.load(this.query, []);
   });
@@ -129,7 +129,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         page: { offset: loadedPages.length },
       })
       .then((pages) => {
-        this.results[query] = { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next };
+        this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
         this.loaded();
       }, this.loaded.bind(this));
   }
