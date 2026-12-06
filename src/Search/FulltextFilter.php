@@ -27,6 +27,7 @@ class FulltextFilter extends AbstractFulltextFilter
 
         match ($query->getConnection()->getDriverName()) {
             'pgsql' => $query->where('pages.title', 'ilike', "%$value%"),
+            // SQLite's LIKE has no default escape character, unlike MySQL and PostgreSQL.
             'sqlite' => $query->whereRaw('LOWER('.$query->getGrammar()->wrap('pages.title').') LIKE ? ESCAPE ?', ['%'.strtolower($value).'%', '\\']),
             default => $query->where('pages.title', 'like', "%$value%"),
         };

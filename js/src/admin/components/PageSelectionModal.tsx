@@ -69,7 +69,9 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const results = this.results.get(this.query);
 
     if (!results) {
-      return this.failedQueries.has(this.query) ? this.searchErrorView([]) : <LoadingIndicator />;
+      if (this.failedQueries.has(this.query)) return this.searchErrorView([]);
+
+      return <LoadingIndicator />;
     }
 
     if (!results.pages.length) {
