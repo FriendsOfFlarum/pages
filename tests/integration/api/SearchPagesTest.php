@@ -13,6 +13,7 @@ namespace FoF\Pages\Tests\integration\api;
 
 use Flarum\Testing\integration\TestCase;
 use FoF\Pages\Page;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class SearchPagesTest extends TestCase
@@ -88,6 +89,77 @@ class SearchPagesTest extends TestCase
 
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
         $this->assertEquals([6], $this->ids($response->getBody()));
+    }
+
+    #[Test]
+    #[DataProvider('nonAsciiCaseQueries')]
+    public function query_matches_a_non_ascii_title_in_any_case(string $query, int $expectedId): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 301, 'title' => 'École des fans', 'slug' => 'ecole', 'content' => '<t>École</t>', 'is_hidden' => false],
+                ['id' => 302, 'title' => 'Ärger im Forum', 'slug' => 'aerger', 'content' => '<t>Ärger</t>', 'is_hidden' => false],
+                ['id' => 303, 'title' => 'Collège', 'slug' => 'college', 'content' => '<t>Collège</t>', 'is_hidden' => false],
+            ],
+        ]);
+
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => $query]])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals([$expectedId], $this->ids($response->getBody()));
+    }
+
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function nonAsciiCaseQueries(): array
+    {
+        return [
+            'lowercase accented initial' => ['école', 301],
+            'lowercase umlaut initial'   => ['ärger', 302],
+            'uppercase umlaut query'     => ['ÄRGER', 302],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('patternCharacterQueries')]
+    public function pattern_characters_in_query_match_only_themselves(string $query, int $expectedId): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 311, 'title' => 'C* primer', 'slug' => 'c-star', 'content' => '<t>C</t>', 'is_hidden' => false],
+                ['id' => 312, 'title' => 'Cxx primer', 'slug' => 'cxx', 'content' => '<t>C</t>', 'is_hidden' => false],
+                ['id' => 313, 'title' => 'Why?', 'slug' => 'why', 'content' => '<t>Why</t>', 'is_hidden' => false],
+                ['id' => 314, 'title' => 'Whys', 'slug' => 'whys', 'content' => '<t>Whys</t>', 'is_hidden' => false],
+                ['id' => 315, 'title' => '[draft] Notes', 'slug' => 'draft-notes', 'content' => '<t>Draft</t>', 'is_hidden' => false],
+                ['id' => 316, 'title' => 'd', 'slug' => 'd', 'content' => '<t>d</t>', 'is_hidden' => false],
+                ['id' => 319, 'title' => 'draft] memo', 'slug' => 'draft-memo', 'content' => '<t>Memo</t>', 'is_hidden' => false],
+                ['id' => 317, 'title' => 'x^2', 'slug' => 'x-squared', 'content' => '<t>x</t>', 'is_hidden' => false],
+                ['id' => 318, 'title' => 'x2', 'slug' => 'x2', 'content' => '<t>x</t>', 'is_hidden' => false],
+            ],
+        ]);
+
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => $query]])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals([$expectedId], $this->ids($response->getBody()));
+    }
+
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function patternCharacterQueries(): array
+    {
+        return [
+            'asterisk'      => ['C*', 311],
+            'question mark' => ['y?', 313],
+            'brackets'      => ['[draft]', 315],
+            'caret'         => ['^2', 317],
+        ];
     }
 
     #[Test]
