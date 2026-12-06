@@ -41,7 +41,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   onready() {
-    this.element.querySelector<HTMLInputElement>('.PageSelectionModal-search')!.focus();
+    this.searchInput().focus();
   }
 
   content() {
@@ -65,20 +65,31 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
+  // Fixed slots: Mithril keeps the load more button's DOM node, and with it the focus, across loading and failure.
   protected resultsView(): Mithril.Children {
     const results = this.results.get(this.query);
 
+    return [this.listView(results), this.emptyView(results), this.searchErrorView(), this.loadMoreView(results)];
+  }
+
+  protected listView(results: PageSearchResults | undefined): Mithril.Children {
     if (!results) {
-      if (this.failedQueries.has(this.query)) return this.searchErrorView([]);
-
-      return <LoadingIndicator />;
+      return this.failedQueries.has(this.query) ? null : <LoadingIndicator />;
     }
 
-    if (!results.pages.length) {
-      return <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.select_page_setting.empty_text')}</InfoTile>;
-    }
+    if (!results.pages.length) return null;
 
-    return [<ul className="PageSelectionModal-list">{results.pages.map((page) => this.pageItem(page))}</ul>, this.loadMoreView(results)];
+    return <ul className="PageSelectionModal-list">{results.pages.map((page) => this.pageItem(page))}</ul>;
+  }
+
+  protected emptyView(results: PageSearchResults | undefined): Mithril.Children {
+    return (
+      <div role="status">
+        {results?.pages.length === 0 && (
+          <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.select_page_setting.empty_text')}</InfoTile>
+        )}
+      </div>
+    );
   }
 
   protected pageItem(page: Page): Mithril.Children {
@@ -93,33 +104,36 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
-  protected loadMoreView(results: PageSearchResults): Mithril.Children {
-    if (this.pendingQueries.has(this.query)) {
-      return <LoadingIndicator />;
-    }
-
-    if (this.failedQueries.has(this.query)) {
-      return this.searchErrorView(results.pages);
-    }
-
-    if (!results.hasMore) {
-      return null;
-    }
+  protected searchErrorView(): Mithril.Children {
+    if (!this.failedQueries.has(this.query) || this.pendingQueries.has(this.query)) return null;
 
     return (
-      <Button className="Button" onclick={() => this.load(this.query, results.pages)}>
-        {app.translator.trans('fof-pages.admin.select_page_setting.load_more_button')}
-      </Button>
+      <InfoTile icon="fas fa-exclamation-circle" role="alert">
+        {app.translator.trans('fof-pages.admin.select_page_setting.search_error')}
+      </InfoTile>
     );
   }
 
-  protected searchErrorView(loadedPages: Page[]): Mithril.Children {
-    return [
-      <InfoTile icon="fas fa-exclamation-circle">{app.translator.trans('fof-pages.admin.select_page_setting.search_error')}</InfoTile>,
-      <Button className="Button" onclick={() => this.load(this.query, loadedPages)}>
-        {app.translator.trans('fof-pages.admin.select_page_setting.retry_button')}
-      </Button>,
-    ];
+  protected loadMoreView(results: PageSearchResults | undefined): Mithril.Children {
+    const failed = this.failedQueries.has(this.query);
+    const loading = this.pendingQueries.has(this.query);
+
+    if (!failed && !results?.hasMore) return null;
+
+    // Button's loading drops onclick but sets no disabled attribute, so the button keeps focus.
+    return (
+      <Button
+        className="Button"
+        loading={loading}
+        aria-disabled={loading ? 'true' : undefined}
+        aria-busy={loading ? 'true' : undefined}
+        onclick={() => this.loadMore()}
+      >
+        {failed
+          ? app.translator.trans('fof-pages.admin.select_page_setting.retry_button')
+          : app.translator.trans('fof-pages.admin.select_page_setting.load_more_button')}
+      </Button>
+    );
   }
 
   protected select(page: Page): void {
@@ -133,16 +147,34 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     this.load(this.query, []);
   });
 
-  protected load(query: string, loadedPages: Page[]): void {
+  protected loadMore(): void {
+    const query = this.query;
+    const loadedPages = this.results.get(query)?.pages ?? [];
+
+    this.load(query, loadedPages).then((loaded) => {
+      if (!loaded || query !== this.query) return;
+
+      m.redraw.sync();
+
+      const firstAppended = this.element.querySelectorAll<HTMLElement>('.PageSelectionModal-list > li > .Button')[loadedPages.length];
+
+      if (firstAppended) {
+        firstAppended.focus();
+      } else if (!this.results.get(query)!.hasMore) {
+        this.searchInput().focus();
+      }
+    });
+  }
+
+  protected load(query: string, loadedPages: Page[]): Promise<boolean> {
     const settled = () => {
       this.pendingQueries.delete(query);
       m.redraw();
     };
 
     this.pendingQueries.add(query);
-    this.failedQueries.delete(query);
 
-    app.store
+    return app.store
       .find<Page[]>(
         'pages',
         {
@@ -158,12 +190,19 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
       .then(
         (pages) => {
           this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
+          this.failedQueries.delete(query);
           settled();
+          return true;
         },
         () => {
           this.failedQueries.add(query);
           settled();
+          return false;
         }
       );
+  }
+
+  protected searchInput(): HTMLInputElement {
+    return this.element.querySelector<HTMLInputElement>('.PageSelectionModal-search')!;
   }
 }
