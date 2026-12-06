@@ -5,6 +5,8 @@ import { getPlainContent } from 'flarum/common/utils/string';
 import ItemList from 'flarum/common/utils/ItemList';
 import Badge from 'flarum/common/components/Badge';
 
+import type Mithril from 'mithril';
+
 export default class Page extends Model {
   title(): string {
     return Model.attribute<string>('title').call(this);
@@ -18,10 +20,12 @@ export default class Page extends Model {
   content(): string | undefined {
     return Model.attribute<string | undefined>('content').call(this);
   }
-  contentHtml(): string {
-    return Model.attribute<string>('contentHtml').call(this);
+  contentHtml(): string | undefined {
+    return Model.attribute<string | undefined>('contentHtml').call(this);
   }
-  contentPlain = computed<string>('contentHtml', (contentHtml) => getPlainContent(contentHtml as string));
+  contentPlain = computed<string | undefined>('contentHtml', (contentHtml) =>
+    typeof contentHtml === 'string' ? getPlainContent(contentHtml) : undefined
+  );
   slug(): string {
     return Model.attribute<string>('slug').call(this);
   }
@@ -35,8 +39,8 @@ export default class Page extends Model {
     return Model.attribute<boolean>('isHtml').call(this);
   }
 
-  badges() {
-    const items = new ItemList();
+  badges(): ItemList<Mithril.Children> {
+    const items = new ItemList<Mithril.Children>();
 
     if (this.isHidden()) {
       items.add(

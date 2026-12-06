@@ -21,6 +21,8 @@ export interface IPageSelectionModalAttrs extends IInternalModalAttrs {
 
 interface PageSearch {
   pages: Page[];
+  // Rows the server returned; pages drops the repeats, so it can be shorter.
+  offset: number;
   hasMore: boolean;
   loading: boolean;
   // Stays set while the failed request is retried.
@@ -30,6 +32,7 @@ interface PageSearch {
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
   protected query = '';
   protected searches = new Map<string, PageSearch>();
+  protected shownQuery = '';
   protected loadAttempt = 0;
   protected scheduleSearch = debounce(250, () => this.search(this.searchQuery()));
   protected openedAs: ModalManagerState['modal'] = null;
@@ -61,7 +64,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   content() {
-    const search = this.currentSearch();
+    const search = this.shownSearch();
+    const pending = this.shownQuery !== this.searchQuery();
 
     return (
       <div className="Modal-body">
@@ -71,21 +75,24 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
           ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
           placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
           value={this.query}
+          loading={pending}
           inputAttrs={{ className: 'PageSelectionModal-search' }}
           onchange={(query: string) => {
             this.query = query;
             this.scheduleSearch();
+
+            if (this.hasSettled(this.searchQuery())) this.shownQuery = this.searchQuery();
 
             // Input's clear button unmounts once the query is empty and would take the focus with it.
             if (!query) this.searchInput().focus();
           }}
         />
         {/* Fixed children: Mithril keeps the load more button's DOM node, and with it the focus, across loading and failure. */}
-        <div className="PageSelectionModal-results">
+        <div className="PageSelectionModal-results" aria-busy={pending ? 'true' : undefined}>
           {this.listView(search)}
           {this.statusView(search)}
-          {this.errorView(search)}
-          {this.loadMoreView(search)}
+          {this.errorView(search, pending)}
+          {this.loadMoreView(search, pending)}
         </div>
       </div>
     );
@@ -95,9 +102,15 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return this.query.trim();
   }
 
-  protected currentSearch(): PageSearch {
-    // No entry yet: the debounced search for this query has not started.
-    return this.searches.get(this.searchQuery()) ?? { pages: [], hasMore: false, loading: true, failed: false };
+  // oninit starts the search for the initial query; later shown queries have settled.
+  protected shownSearch(): PageSearch {
+    return this.searches.get(this.shownQuery)!;
+  }
+
+  protected hasSettled(query: string): boolean {
+    const search = this.searches.get(query);
+
+    return !!search && (!search.loading || search.failed || search.offset > 0);
   }
 
   protected listView(search: PageSearch): Mithril.Children {
@@ -116,7 +129,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const badgesId = `${this.badgesIdPrefix}-${page.id()}`;
 
     return (
-      <li className={classList({ active: selected })}>
+      <li key={page.id()} className={classList({ active: selected })}>
         <Button
           icon={selected ? 'fas fa-check' : true}
           helperText={page.slug()}
@@ -143,7 +156,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   protected statusContent(search: PageSearch): Mithril.Children {
     if (search.loading || search.failed) return null;
 
-    const query = this.searchQuery();
+    const query = this.shownQuery;
 
     if (!search.pages.length) {
       return (
@@ -161,10 +174,10 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   // Keyed per attempt, so a renewed failure is announced; the wrapper keeps the key out of the results' unkeyed children.
-  protected errorView(search: PageSearch): Mithril.Children {
+  protected errorView(search: PageSearch, pending: boolean): Mithril.Children {
     return (
       <div>
-        {search.failed && !search.loading && (
+        {search.failed && !search.loading && !pending && (
           <InfoTile key={this.loadAttempt} icon="fas fa-exclamation-circle" role="alert">
             {app.translator.trans('fof-pages.admin.page_selection_modal.search_error')}
           </InfoTile>
@@ -173,8 +186,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
-  protected loadMoreView(search: PageSearch): Mithril.Children {
-    if (!search.failed && !search.hasMore) return null;
+  protected loadMoreView(search: PageSearch, pending: boolean): Mithril.Children {
+    if (pending || (!search.failed && !search.hasMore)) return null;
 
     // Not disabled while loading, so the button keeps the focus; aria-disabled tells assistive technology instead.
     return (
@@ -194,10 +207,14 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
   protected select(page: Page): void {
     // The fading dialog still takes clicks after the user dismissed it.
-    if (this.attrs.state.modal !== this.openedAs || this.element.classList.contains('out')) return;
+    if (!this.isOpen()) return;
 
     this.attrs.onsubmit(page);
     this.hide();
+  }
+
+  protected isOpen(): boolean {
+    return this.attrs.state.modal === this.openedAs && !this.element.classList.contains('out');
   }
 
   protected search(query: string): void {
@@ -208,8 +225,8 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected loadMore(control: HTMLElement): void {
-    const query = this.searchQuery();
-    const search = this.currentSearch();
+    const query = this.shownQuery;
+    const search = this.shownSearch();
 
     // The click can land before the redraw that drops the button's onclick.
     if (search.loading) return;
@@ -230,7 +247,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected load(query: string): Promise<boolean> {
-    const search = this.searches.get(query) ?? { pages: [], hasMore: false, loading: false, failed: false };
+    const search = this.searches.get(query) ?? { pages: [], offset: 0, hasMore: false, loading: false, failed: false };
 
     this.searches.set(query, { ...search, loading: true });
     this.loadAttempt++;
@@ -242,7 +259,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         {
           filter: { q: query },
           fields: pageFieldset,
-          page: { offset: search.pages.length, total: 0 },
+          page: { offset: search.offset, total: 0 },
         },
         undefined,
         // The picker shows the failure; core's debug error modal would replace the modal stack.
@@ -255,16 +272,19 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
           this.searches.set(query, {
             pages: [...search.pages, ...pages.filter((page) => !listedIds.has(page.id()))],
+            offset: search.offset + pages.length,
             hasMore: !!pages.payload.links?.next,
             loading: false,
             failed: false,
           });
+          if (query === this.searchQuery()) this.shownQuery = query;
           m.redraw();
 
           return true;
         },
         () => {
           this.searches.set(query, { ...search, loading: false, failed: true });
+          if (query === this.searchQuery()) this.shownQuery = query;
           m.redraw();
 
           return false;
