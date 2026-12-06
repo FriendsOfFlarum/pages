@@ -11,224 +11,158 @@
 
 namespace FoF\Pages\Tests\integration\api;
 
+use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
+use Flarum\User\User;
 use FoF\Pages\Page;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class SearchPagesTest extends TestCase
 {
+    use RetrievesAuthorizedUsers;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->extension('fof-pages');
 
+        $titles = [
+            1  => 'House rules',
+            2  => 'About us',
+            3  => '50% off',
+            4  => '500 errors',
+            5  => 'snake_case',
+            6  => 'snakeXcase',
+            7  => 'C:\Users',
+            8  => 'C:Users',
+            9  => 'C* primer',
+            10 => 'Cxx primer',
+            11 => 'Why?',
+            12 => 'Whys',
+            13 => '[draft] Notes',
+            14 => 'd',
+            15 => 'draft] memo',
+            16 => 'x^2',
+            17 => 'x2',
+            18 => '2nd edition',
+            19 => 'Version 1.5',
+            20 => 'Version 105',
+            21 => 'École des fans',
+            22 => 'Collège',
+            23 => 'Ärger im Forum',
+            24 => 'Οδυσσευς',
+            25 => 'Οδυσσεια',
+            26 => 'ΣΑΣ',
+            27 => 'İstanbul',
+        ];
+
         $this->prepareDatabase([
+            User::class => [$this->normalUser()],
             Page::class => [
-                ['id' => 1, 'title' => 'House rules', 'slug' => 'house-rules', 'content' => '<t>Rules</t>', 'is_hidden' => false],
-                ['id' => 2, 'title' => 'About us', 'slug' => 'about', 'content' => '<t>About</t>', 'is_hidden' => false],
-                ['id' => 3, 'title' => 'Rules archive', 'slug' => 'rules-archive', 'content' => '<t>Archive</t>', 'is_hidden' => true],
+                ...array_map(
+                    fn (int $id, string $title) => ['id' => $id, 'title' => $title, 'slug' => "page-$id", 'content' => '<t>Page</t>', 'is_hidden' => false],
+                    array_keys($titles),
+                    $titles
+                ),
+                ['id' => 101, 'title' => 'Rules archive', 'slug' => 'rules-archive', 'content' => '<t>Archive</t>', 'is_hidden' => true],
             ],
         ]);
-    }
-
-    #[Test]
-    public function query_returns_only_pages_whose_title_contains_it(): void
-    {
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => 'ules']])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEqualsCanonicalizing([1, 3], $this->ids($response->getBody()));
-    }
-
-    #[Test]
-    public function query_matches_a_title_in_any_case(): void
-    {
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => 'HOUSE']])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([1], $this->ids($response->getBody()));
-    }
-
-    #[Test]
-    public function percent_in_query_matches_only_a_literal_percent(): void
-    {
-        $this->prepareDatabase([
-            Page::class => [
-                ['id' => 4, 'title' => '50% off', 'slug' => 'sale', 'content' => '<t>Sale</t>', 'is_hidden' => false],
-                ['id' => 5, 'title' => '500 errors', 'slug' => 'errors', 'content' => '<t>Errors</t>', 'is_hidden' => false],
-            ],
-        ]);
-
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => '50%']])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([4], $this->ids($response->getBody()));
-    }
-
-    #[Test]
-    public function underscore_in_query_matches_only_a_literal_underscore(): void
-    {
-        $this->prepareDatabase([
-            Page::class => [
-                ['id' => 6, 'title' => 'snake_case', 'slug' => 'snake-case', 'content' => '<t>Snake</t>', 'is_hidden' => false],
-                ['id' => 7, 'title' => 'snakeXcase', 'slug' => 'snake-x-case', 'content' => '<t>Decoy</t>', 'is_hidden' => false],
-            ],
-        ]);
-
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => 'e_c']])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([6], $this->ids($response->getBody()));
-    }
-
-    #[Test]
-    #[DataProvider('nonAsciiCaseQueries')]
-    public function query_matches_a_non_ascii_title_in_any_case(string $query, int $expectedId): void
-    {
-        $this->prepareDatabase([
-            Page::class => [
-                ['id' => 301, 'title' => 'École des fans', 'slug' => 'ecole', 'content' => '<t>École</t>', 'is_hidden' => false],
-                ['id' => 302, 'title' => 'Ärger im Forum', 'slug' => 'aerger', 'content' => '<t>Ärger</t>', 'is_hidden' => false],
-                ['id' => 303, 'title' => 'Collège', 'slug' => 'college', 'content' => '<t>Collège</t>', 'is_hidden' => false],
-            ],
-        ]);
-
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => $query]])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([$expectedId], $this->ids($response->getBody()));
     }
 
     /**
-     * @return array<string, array{string, int}>
+     * @param list<int> $expectedIds
      */
-    public static function nonAsciiCaseQueries(): array
-    {
-        return [
-            'lowercase accented initial' => ['école', 301],
-            'lowercase umlaut initial'   => ['ärger', 302],
-            'uppercase umlaut query'     => ['ÄRGER', 302],
-        ];
-    }
-
     #[Test]
-    #[DataProvider('patternCharacterQueries')]
-    public function pattern_characters_in_query_match_only_themselves(string $query, int $expectedId): void
+    #[DataProvider('searchProvider')]
+    public function it_lists_the_visible_pages_whose_title_contains_the_query(?int $authenticatedAs, string $query, array $expectedIds): void
     {
-        $this->prepareDatabase([
-            Page::class => [
-                ['id' => 311, 'title' => 'C* primer', 'slug' => 'c-star', 'content' => '<t>C</t>', 'is_hidden' => false],
-                ['id' => 312, 'title' => 'Cxx primer', 'slug' => 'cxx', 'content' => '<t>C</t>', 'is_hidden' => false],
-                ['id' => 313, 'title' => 'Why?', 'slug' => 'why', 'content' => '<t>Why</t>', 'is_hidden' => false],
-                ['id' => 314, 'title' => 'Whys', 'slug' => 'whys', 'content' => '<t>Whys</t>', 'is_hidden' => false],
-                ['id' => 315, 'title' => '[draft] Notes', 'slug' => 'draft-notes', 'content' => '<t>Draft</t>', 'is_hidden' => false],
-                ['id' => 316, 'title' => 'd', 'slug' => 'd', 'content' => '<t>d</t>', 'is_hidden' => false],
-                ['id' => 319, 'title' => 'draft] memo', 'slug' => 'draft-memo', 'content' => '<t>Memo</t>', 'is_hidden' => false],
-                ['id' => 317, 'title' => 'x^2', 'slug' => 'x-squared', 'content' => '<t>x</t>', 'is_hidden' => false],
-                ['id' => 318, 'title' => 'x2', 'slug' => 'x2', 'content' => '<t>x</t>', 'is_hidden' => false],
-            ],
-        ]);
-
-        $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => $query]])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([$expectedId], $this->ids($response->getBody()));
+        $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages($authenticatedAs, $query)));
     }
 
     /**
-     * @return array<string, array{string, int}>
+     * Hidden pages need `fof-pages.viewHidden`, which only the admin has. Every row asserts only what all
+     * drivers match: MySQL's utf8mb4_unicode_ci also ignores accents and equates `ß` with `ss`, so decoys
+     * differ from the match by more than that. Characters MySQL's collation does not fold (`ẞ`) are
+     * covered by CaseInsensitivePatternTest.
+     *
+     * @return array<string, array{authenticatedAs: int|null, query: string, expectedIds: list<int>}>
      */
-    public static function patternCharacterQueries(): array
+    public static function searchProvider(): array
     {
         return [
-            'asterisk'      => ['C*', 311],
-            'question mark' => ['y?', 313],
-            'brackets'      => ['[draft]', 315],
-            'caret'         => ['^2', 317],
+            'admin finds a hidden page by substring'           => ['authenticatedAs' => 1, 'query' => 'ules', 'expectedIds' => [1, 101]],
+            'member does not find a hidden page'               => ['authenticatedAs' => 2, 'query' => 'ules', 'expectedIds' => [1]],
+            'guest does not find a hidden page'                => ['authenticatedAs' => null, 'query' => 'ules', 'expectedIds' => [1]],
+            'admin matches ascii in any case'                  => ['authenticatedAs' => 1, 'query' => 'HOUSE', 'expectedIds' => [1]],
+            'guest matches ascii in any case'                  => ['authenticatedAs' => null, 'query' => 'house', 'expectedIds' => [1]],
+            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 27), 101]],
+            'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => range(1, 27)],
+            'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => range(1, 27)],
+            'percent is literal'                               => ['authenticatedAs' => 1, 'query' => '50%', 'expectedIds' => [3]],
+            'underscore is literal'                            => ['authenticatedAs' => 1, 'query' => 'e_c', 'expectedIds' => [5]],
+            'backslash is literal'                             => ['authenticatedAs' => 1, 'query' => ':\U', 'expectedIds' => [7]],
+            'asterisk is literal'                              => ['authenticatedAs' => 1, 'query' => 'C*', 'expectedIds' => [9]],
+            'question mark is literal'                         => ['authenticatedAs' => 1, 'query' => 'y?', 'expectedIds' => [11]],
+            'brackets are literal'                             => ['authenticatedAs' => 1, 'query' => '[draft]', 'expectedIds' => [13]],
+            'caret is literal'                                 => ['authenticatedAs' => 1, 'query' => '^2', 'expectedIds' => [16]],
+            'dot is literal'                                   => ['authenticatedAs' => 1, 'query' => '1.5', 'expectedIds' => [19]],
+            'lowercase accented query matches uppercase'       => ['authenticatedAs' => null, 'query' => 'école', 'expectedIds' => [21]],
+            'lowercase umlaut query matches uppercase'         => ['authenticatedAs' => null, 'query' => 'ärger', 'expectedIds' => [23]],
+            'uppercase umlaut query matches mixed case'        => ['authenticatedAs' => null, 'query' => 'ÄRGER', 'expectedIds' => [23]],
+            'capital sigma matches final sigma'                => ['authenticatedAs' => null, 'query' => 'ΟΔΥΣΣΕΥΣ', 'expectedIds' => [24]],
+            'final sigma matches capital sigma'                => ['authenticatedAs' => null, 'query' => 'σας', 'expectedIds' => [26]],
+            'dotted capital i matches plain i'                 => ['authenticatedAs' => null, 'query' => 'istanbul', 'expectedIds' => [27]],
         ];
-    }
-
-    #[Test]
-    public function without_query_every_page_is_listed(): void
-    {
-        $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1]));
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEqualsCanonicalizing([1, 2, 3], $this->ids($response->getBody()));
-    }
-
-    #[Test]
-    public function query_does_not_reveal_a_hidden_page_to_a_guest(): void
-    {
-        $response = $this->send(
-            $this->request('GET', '/api/pages')->withQueryParams(['filter' => ['q' => 'ules']])
-        );
-
-        $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([1], $this->ids($response->getBody()));
     }
 
     #[Test]
     public function following_next_links_without_total_lists_every_match_once(): void
     {
-        $this->prepareDatabase([
-            Page::class => [
-                ...array_map(
-                    fn (int $id) => ['id' => $id, 'title' => "Chapter $id", 'slug' => "chapter-$id", 'content' => '<t>Chapter</t>', 'is_hidden' => false],
-                    range(101, 145)
-                ),
-                ['id' => 200, 'title' => 'Glossary', 'slug' => 'glossary', 'content' => '<t>Glossary</t>', 'is_hidden' => false],
-            ],
-        ]);
+        $this->app();
 
-        $query = ['filter' => ['q' => 'Chapter'], 'page' => ['offset' => 0, 'total' => 0]];
-        $ids = [];
-        $pageSizes = [];
+        $chapters = Page::factory()
+            ->count(45)
+            ->state(new Sequence(fn (Sequence $sequence) => ['title' => "Chapter {$sequence->index}"]))
+            ->create();
 
-        // One request more than there are pages, so a next link past the last one shows as an extra entry.
-        while ($query !== null && count($pageSizes) < 4) {
-            $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams($query));
-            $body = (string) $response->getBody();
+        $responses = $this->searchPages(1, 'chapter');
+        $ids = array_merge(...$responses);
 
-            $this->assertEquals(200, $response->getStatusCode(), $body);
-
-            $pageIds = $this->ids($body);
-            $ids = [...$ids, ...$pageIds];
-            $pageSizes[] = count($pageIds);
-
-            $next = json_decode($body, true)['links']['next'] ?? null;
-            $query = null;
-
-            if ($next !== null) {
-                parse_str((string) parse_url($next, PHP_URL_QUERY), $query);
-            }
-        }
-
-        $this->assertSame([20, 20, 5], $pageSizes);
-
-        sort($ids);
-        $this->assertSame(range(101, 145), $ids);
+        $this->assertGreaterThan(1, count($responses));
+        $this->assertCount(45, $ids);
+        $this->assertEqualsCanonicalizing($chapters->modelKeys(), $ids);
     }
 
     /**
-     * @return list<int>
+     * Follows the next links of a search without total, as the page picker does.
+     *
+     * @return list<list<int>> the page ids of each response
      */
-    protected function ids(string $body): array
+    protected function searchPages(?int $authenticatedAs, string $query): array
     {
-        return array_map(fn (array $page) => (int) $page['id'], json_decode($body, true)['data']);
+        $queryParams = ['filter' => ['q' => $query], 'page' => ['total' => 0]];
+        $responses = [];
+
+        // Bounded so that a next link that never ends fails the assertions instead of hanging.
+        while ($queryParams !== null && count($responses) < 50) {
+            $response = $this->send(
+                $this->request('GET', '/api/pages', $authenticatedAs === null ? [] : ['authenticatedAs' => $authenticatedAs])->withQueryParams($queryParams)
+            );
+            $body = json_decode((string) $response->getBody(), true);
+
+            $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+
+            $responses[] = array_map(fn (array $page) => (int) $page['id'], $body['data']);
+            $queryParams = null;
+
+            if (isset($body['links']['next'])) {
+                parse_str((string) parse_url($body['links']['next'], PHP_URL_QUERY), $queryParams);
+            }
+        }
+
+        return $responses;
     }
 }

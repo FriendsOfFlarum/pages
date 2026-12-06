@@ -20,48 +20,19 @@ use Flarum\Search\SearchState;
  */
 class FulltextFilter extends AbstractFulltextFilter
 {
+    /**
+     * MySQL and MariaDB compare in the tables' case-insensitive collation; SQLite and PostgreSQL
+     * fold case by locale or ASCII only, so they match a pattern of every case variant instead.
+     */
     public function search(SearchState $state, string $value): void
     {
         $query = $state->getQuery();
+        $title = $query->getGrammar()->wrap('pages.title');
 
         match ($query->getConnection()->getDriverName()) {
-            'sqlite' => $query->whereRaw($query->getGrammar()->wrap('pages.title').' GLOB ?', [$this->caseInsensitiveGlob($value)]),
-            'pgsql'  => $query->where('pages.title', 'ilike', '%'.$this->escapeLikeString($value).'%'),
-            default  => $query->where('pages.title', 'like', '%'.$this->escapeLikeString($value).'%'),
+            'sqlite' => $query->whereRaw("$title GLOB ?", [CaseInsensitivePattern::glob($value)]),
+            'pgsql'  => $query->whereRaw("$title ~ ?", [CaseInsensitivePattern::posixRegex($value)]),
+            default  => $query->whereLike('pages.title', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $value).'%'),
         };
-    }
-
-    /**
-     * SQLite's LIKE and LOWER() fold only ASCII, so the substring match runs on the
-     * case-sensitive GLOB with every cased character widened to a class of its variants.
-     */
-    protected function caseInsensitiveGlob(string $value): string
-    {
-        $pattern = '';
-
-        foreach (mb_str_split($value) as $character) {
-            $upper = mb_convert_case($character, MB_CASE_UPPER_SIMPLE);
-            $variants = array_unique([
-                $character,
-                mb_convert_case($character, MB_CASE_LOWER_SIMPLE),
-                $upper,
-                mb_convert_case($upper, MB_CASE_LOWER_SIMPLE),
-                mb_convert_case($character, MB_CASE_TITLE_SIMPLE),
-            ]);
-
-            // A cased character never has `^`, `-` or `]` among its variants, so no class can negate or range.
-            $pattern .= match (true) {
-                count($variants) > 1                        => '['.implode('', $variants).']',
-                in_array($character, ['*', '?', '['], true) => "[$character]",
-                default                                     => $character,
-            };
-        }
-
-        return "*$pattern*";
-    }
-
-    protected function escapeLikeString(string $string): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $string);
     }
 }
