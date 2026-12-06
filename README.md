@@ -53,7 +53,7 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`).
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `settingValue` (a `Stream<string>`), and optionally `disabled`.
 
 ### Links
 
