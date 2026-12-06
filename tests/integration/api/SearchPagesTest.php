@@ -178,6 +178,7 @@ class SearchPagesTest extends TestCase
             'capital sigma matches final sigma'          => ['query' => 'ΟΔΥΣΣΕΥΣ', 'expectedIds' => [24]],
             'final sigma matches capital sigma'          => ['query' => 'σας', 'expectedIds' => [26]],
             'a query as long as a title matches it'      => ['query' => str_pad('Long title', 200, '.'), 'expectedIds' => [34]],
+            'a query longer than any title matches none' => ['query' => str_pad('Long title', 201, '.'), 'expectedIds' => []],
             'invalid utf-8 matches nothing'              => ['query' => "Why\xFF", 'expectedIds' => []],
             'a nul byte matches nothing'                 => ['query' => "Why\0", 'expectedIds' => []],
             'an overlong query matches nothing'          => ['query' => str_repeat('é', 30000), 'expectedIds' => []],

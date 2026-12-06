@@ -53,7 +53,7 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream<string>`), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button).
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream` of the page id; it may hold a number, such as a numeric setting default, and `0` or `false` read as no page), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button). To add or replace controls, extend its `controlItems()`, an `ItemList` with the keys `choose` and `clear`.
 
 To use the picker without the field, open `ext:fof/pages/admin/components/PageSelectionModal` with `selectedPageId` (the id of the page to mark as selected, or an empty string) and `onsubmit`, which receives the chosen `Page` model before the modal closes:
 
@@ -72,7 +72,7 @@ $pageId = $settings->get('acme-example.page_id');
 $page = $pageId ? Page::whereVisibleTo($actor)->find($pageId) : null;
 ```
 
-`GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character. On PostgreSQL and SQLite a `filter[q]` longer than 200 characters matches nothing, a NUL byte or invalid UTF-8 matches nothing on every database, and MySQL and MariaDB collations also equate composed and decomposed accents while PostgreSQL and SQLite compare the characters as stored. Which pages are listed still depends on the actor's permissions.
+`GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character, by the Unicode data of the PHP runtime (PHP 8.3: Unicode 15.0, 8.4: 16.0, 8.5: 17.0). On PostgreSQL and SQLite a `filter[q]` longer than 200 characters matches nothing, a NUL byte or invalid UTF-8 matches nothing on every database, and MySQL and MariaDB collations also equate composed and decomposed accents while PostgreSQL and SQLite compare the characters as stored. Which pages are listed still depends on the actor's permissions.
 
 ### Links
 
