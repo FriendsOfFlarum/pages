@@ -23,6 +23,7 @@ interface PageSearchResults {
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
   protected query = '';
   protected results = new Map<string, PageSearchResults>();
+  protected pendingQueries = new Set<string>();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
@@ -66,7 +67,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const results = this.results.get(this.query);
 
     if (!results) {
-      return this.loading ? <LoadingIndicator /> : null;
+      return this.pendingQueries.has(this.query) ? <LoadingIndicator /> : null;
     }
 
     if (!results.pages.length) {
@@ -92,7 +93,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected loadMoreView(results: PageSearchResults): Mithril.Children {
-    if (this.loading) {
+    if (this.pendingQueries.has(this.query)) {
       return <LoadingIndicator />;
     }
 
@@ -113,13 +114,18 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   }
 
   protected search = throttle(500, () => {
-    if (this.results.has(this.query)) return;
+    if (this.results.has(this.query) || this.pendingQueries.has(this.query)) return;
 
     this.load(this.query, []);
   });
 
   protected load(query: string, loadedPages: Page[]): void {
-    this.loading = true;
+    const settled = () => {
+      this.pendingQueries.delete(query);
+      m.redraw();
+    };
+
+    this.pendingQueries.add(query);
 
     app.store
       .find<Page[]>('pages', {
@@ -130,7 +136,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
       })
       .then((pages) => {
         this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
-        this.loaded();
-      }, this.loaded.bind(this));
+        settled();
+      }, settled);
   }
 }
