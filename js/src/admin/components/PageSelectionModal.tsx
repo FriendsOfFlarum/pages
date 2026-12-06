@@ -65,23 +65,21 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
     return (
       <div className="Modal-body">
-        <div className="Form-group">
-          <Input
-            type="search"
-            clearable
-            ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
-            placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
-            value={this.query}
-            inputAttrs={{ className: 'PageSelectionModal-search' }}
-            onchange={(query: string) => {
-              this.query = query;
-              this.scheduleSearch();
+        <Input
+          type="search"
+          clearable
+          ariaLabel={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
+          placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
+          value={this.query}
+          inputAttrs={{ className: 'PageSelectionModal-search' }}
+          onchange={(query: string) => {
+            this.query = query;
+            this.scheduleSearch();
 
-              // Input's clear button unmounts once the query is empty and would take the focus with it.
-              if (!query) this.searchInput().focus();
-            }}
-          />
-        </div>
+            // Input's clear button unmounts once the query is empty and would take the focus with it.
+            if (!query) this.searchInput().focus();
+          }}
+        />
         {/* Fixed children: Mithril keeps the load more button's DOM node, and with it the focus, across loading and failure. */}
         <div className="PageSelectionModal-results">
           {this.listView(search)}
