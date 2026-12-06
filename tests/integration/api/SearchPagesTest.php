@@ -75,12 +75,19 @@ class SearchPagesTest extends TestCase
     #[Test]
     public function underscore_in_query_matches_only_a_literal_underscore(): void
     {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 6, 'title' => 'snake_case', 'slug' => 'snake-case', 'content' => '<t>Snake</t>', 'is_hidden' => false],
+                ['id' => 7, 'title' => 'snakeXcase', 'slug' => 'snake-x-case', 'content' => '<t>Decoy</t>', 'is_hidden' => false],
+            ],
+        ]);
+
         $response = $this->send(
-            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => '_']])
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => 'e_c']])
         );
 
         $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
-        $this->assertEquals([], $this->ids($response->getBody()));
+        $this->assertEquals([6], $this->ids($response->getBody()));
     }
 
     #[Test]
