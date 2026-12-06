@@ -133,14 +133,14 @@ export default class SelectPageSettingComponent<
         pageId,
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
         { fields: { pages: 'title' } as unknown as string[] },
-        // Core's handler would replace the modal stack; the field shows the failure itself.
+        // For a 500 on a debug forum, core's error modal replaces the modal stack; the field shows the failure.
         { errorHandler: () => {} }
       )
       .then(
         () => {
           // Show falls back to the slug, so a bare id can resolve to another page.
-          if (app.store.getById('pages', pageId)) {
-            // The record is the cache; once it is deleted the next draw looks it up again.
+          if (this.pageWithTitle(pageId)) {
+            // The store record is the cache; once Model.delete() removes it, the next draw looks the page up.
             this.lookups.delete(pageId);
           } else {
             this.lookups.set(pageId, 'deleted');

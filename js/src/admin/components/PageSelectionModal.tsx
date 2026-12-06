@@ -152,7 +152,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
           page: { offset: loadedPages.length, total: 0 },
         },
         undefined,
-        // Core's handler would replace the modal stack; the modal shows the failure itself.
+        // For a 500 on a debug forum, core's error modal replaces the modal stack; the modal shows the failure.
         { errorHandler: () => {} }
       )
       .then(
