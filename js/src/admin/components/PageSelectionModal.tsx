@@ -108,7 +108,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     }
 
     return (
-      <Button className="Button Button--block" onclick={() => this.load(this.query, results.pages)}>
+      <Button className="Button" onclick={() => this.load(this.query, results.pages)}>
         {app.translator.trans('fof-pages.admin.select_page_setting.load_more_button')}
       </Button>
     );
@@ -123,7 +123,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
 
   protected retryButton(loadedPages: Page[]): Mithril.Children {
     return (
-      <Button className="Button Button--block" onclick={() => this.load(this.query, loadedPages)}>
+      <Button className="Button" onclick={() => this.load(this.query, loadedPages)}>
         {app.translator.trans('fof-pages.admin.select_page_setting.retry_button')}
       </Button>
     );
