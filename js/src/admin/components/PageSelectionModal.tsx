@@ -132,7 +132,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         filter: { q: query },
         // Core types fields as string[], but the JSON:API server reads fields[<type>].
         fields: { pages: 'title' } as unknown as string[],
-        page: { offset: loadedPages.length },
+        page: { offset: loadedPages.length, total: 0 },
       })
       .then((pages) => {
         this.results.set(query, { pages: [...loadedPages, ...pages], hasMore: !!pages.payload.links?.next });
