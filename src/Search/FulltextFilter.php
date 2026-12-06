@@ -31,10 +31,6 @@ class FulltextFilter extends AbstractFulltextFilter
      */
     public function search(SearchState $state, string $value): void
     {
-        if ($value === '') {
-            return;
-        }
-
         $query = $state->getQuery();
         $driver = $query->getConnection()->getDriverName();
 

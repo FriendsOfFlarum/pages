@@ -183,14 +183,9 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     );
   }
 
-  /** Topmost modal and not fading out. */
-  protected isOpen(): boolean {
-    return this.attrs.state.modal === this.openedAs && !this.element.classList.contains('out');
-  }
-
   protected select(page: Page): void {
     // The fading dialog still takes clicks after the user dismissed it.
-    if (!this.isOpen()) return;
+    if (this.attrs.state.modal !== this.openedAs || this.element.classList.contains('out')) return;
 
     this.attrs.onsubmit(page);
     this.hide();
