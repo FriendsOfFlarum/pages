@@ -18,7 +18,7 @@ export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
   disabled?: boolean;
 }
 
-type PageLookup = 'loading' | 'loaded' | 'deleted' | 'failed';
+type PageLookup = 'loading' | 'deleted' | 'failed';
 
 export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
@@ -139,7 +139,12 @@ export default class SelectPageSettingComponent<
       .then(
         () => {
           // Show falls back to the slug, so a bare id can resolve to another page.
-          this.lookups.set(pageId, app.store.getById('pages', pageId) ? 'loaded' : 'deleted');
+          if (app.store.getById('pages', pageId)) {
+            // The record is the cache; once it is deleted the next draw looks it up again.
+            this.lookups.delete(pageId);
+          } else {
+            this.lookups.set(pageId, 'deleted');
+          }
           m.redraw();
         },
         (error: RequestError) => {
