@@ -2,6 +2,7 @@ import app from 'flarum/admin/app';
 import Component from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import classList from 'flarum/common/utils/classList';
 import generateElementId from 'flarum/common/utils/generateElementId';
 import PageSelectionModal from './PageSelectionModal';
 
@@ -13,6 +14,7 @@ import type Page from '../../common/models/Page';
 
 export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
   settingValue: Stream<string>;
+  containerClassName?: string;
   disabled?: boolean;
 }
 
@@ -42,7 +44,7 @@ export default class SelectPageSettingComponent<
     const value = this.value();
 
     return (
-      <div className="Form-group SelectPageSettingComponent" role="group" aria-labelledby={this.labelId}>
+      <div className={classList('Form-group SelectPageSettingComponent', this.attrs.containerClassName)} role="group" aria-labelledby={this.labelId}>
         <label id={this.labelId}>{this.attrs.label}</label>
         {this.attrs.help && (
           <div id={this.helpTextId} className="helpText">
@@ -54,7 +56,7 @@ export default class SelectPageSettingComponent<
         </div>
         <div className="Form-group Form-controls">
           <Button
-            className="Button"
+            className={classList('Button', this.attrs.className)}
             icon="fas fa-file-alt"
             aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
             disabled={this.attrs.disabled}
