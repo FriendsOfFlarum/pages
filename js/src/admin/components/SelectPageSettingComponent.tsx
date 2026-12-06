@@ -72,7 +72,7 @@ export default class SelectPageSettingComponent<
           {this.loadingView(value, page)}
           {this.retryButtonView(value, page)}
         </div>
-        <div className="Form-group Form-controls">{this.controlItems(value).toArray()}</div>
+        <div className="Form-group Form-controls SelectPageSettingComponent-controls">{this.controlItems(value).toArray()}</div>
       </div>
     );
   }
@@ -185,21 +185,31 @@ export default class SelectPageSettingComponent<
 
   protected clear(): void {
     this.attrs.stream('');
-    this.focusChooseButton();
+    this.focusControls();
   }
 
   protected retry(pageId: string, retryButton: HTMLButtonElement): void {
+    // The button stays enabled while retrying, so it keeps the focus.
+    if (this.lookups.get(pageId) === 'retrying') return;
+
     this.lookUpPage(pageId, 'retrying').then(() => {
       if (this.lookups.get(pageId) === 'failed' || document.activeElement !== retryButton) return;
 
-      this.focusChooseButton();
+      this.focusControls();
     });
   }
 
-  protected focusChooseButton(): void {
+  protected focusControls(): void {
     // Draw the new value first, so Choose's description reads it out once focus lands.
     m.redraw.sync();
-    this.element.querySelector<HTMLButtonElement>('.SelectPageSettingComponent-choose')!.focus();
+
+    const controls = this.element.querySelector('.SelectPageSettingComponent-controls')!;
+    // controlItems() may have replaced Choose.
+    const control =
+      controls.querySelector<HTMLButtonElement>('.SelectPageSettingComponent-choose') ??
+      controls.querySelector<HTMLButtonElement>('button:not(:disabled)');
+
+    control?.focus();
   }
 
   protected value(): string {
@@ -228,29 +238,21 @@ export default class SelectPageSettingComponent<
     this.lookups.set(pageId, lookup);
     this.lookupAttempt++;
 
-    return app.store
-      .find<Page>(
-        'pages',
-        pageId,
-        { fields: pageFieldset },
-        // The field shows the failure.
-        { errorHandler: () => {} }
-      )
-      .then(
-        () => {
-          // Show falls back to the slug, so a bare id can resolve to another page.
-          if (this.loadedPage(pageId)) {
-            // The store record is the cache; once Model.delete() removes it, the next draw looks the page up.
-            this.lookups.delete(pageId);
-          } else {
-            this.lookups.set(pageId, 'deleted');
-          }
-          m.redraw();
-        },
-        (error: RequestError) => {
-          this.lookups.set(pageId, error.status === 404 ? 'deleted' : 'failed');
-          m.redraw();
+    return app.store.find<Page>('pages', pageId, { fields: pageFieldset }, { errorHandler: () => {} }).then(
+      () => {
+        // Show falls back to the slug, so a bare id can resolve to another page.
+        if (this.loadedPage(pageId)) {
+          // The store record is the cache; once Model.delete() removes it, the next draw looks the page up.
+          this.lookups.delete(pageId);
+        } else {
+          this.lookups.set(pageId, 'deleted');
         }
-      );
+        m.redraw();
+      },
+      (error: RequestError) => {
+        this.lookups.set(pageId, error.status === 404 ? 'deleted' : 'failed');
+        m.redraw();
+      }
+    );
   }
 }

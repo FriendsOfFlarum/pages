@@ -82,7 +82,11 @@
   }
 
   // The badges sit beside the button, so the row takes the button's highlight.
-  &:has(> button:hover),
+  // Separate rules: a browser without :has() drops the whole selector list.
+  &:has(> button:hover) {
+    background: var(--control-bg);
+  }
+
   &.active {
     background: var(--control-bg);
   }

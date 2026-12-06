@@ -72,8 +72,6 @@ class CaseInsensitivePattern
     }
 
     /**
-     * The characters with the same simple case folding as the given one.
-     *
      * @return list<string>
      */
     public static function caseVariants(string $character): array

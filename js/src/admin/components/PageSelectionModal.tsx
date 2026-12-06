@@ -37,6 +37,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
   protected scheduleSearch = debounce(250, () => this.search(this.searchQuery()));
   protected openedAs: ModalManagerState['modal'] = null;
   protected readonly badgesIdPrefix = generateElementId();
+  protected readonly searchErrorId = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
     super.oninit(vnode);
@@ -181,7 +182,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return (
       <div>
         {search.failed && !search.loading && !pending && (
-          <InfoTile key={this.loadAttempt} icon="fas fa-exclamation-circle" role="alert">
+          <InfoTile key={this.loadAttempt} id={this.searchErrorId} icon="fas fa-exclamation-circle" role="alert">
             {app.translator.trans('fof-pages.admin.page_selection_modal.search_error')}
           </InfoTile>
         )}
@@ -199,6 +200,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         loading={search.loading}
         aria-disabled={search.loading ? 'true' : undefined}
         aria-busy={search.loading ? 'true' : undefined}
+        aria-describedby={search.failed && !search.loading ? this.searchErrorId : undefined}
         onclick={(event: MouseEvent) => this.loadMore(event.currentTarget as HTMLElement)}
       >
         {search.failed

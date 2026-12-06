@@ -72,6 +72,8 @@ $pageId = $settings->get('acme-example.page_id');
 $page = $pageId ? Page::whereVisibleTo($actor)->find($pageId) : null;
 ```
 
+If fof/pages is only suggested, check that it is enabled before using `FoF\Pages\Page`, with `isEnabled('fof-pages')` on the injected `Flarum\Extension\ExtensionManager`, or by registering the code through `(new Extend\Conditional())->whenExtensionEnabled('fof-pages', ...)`.
+
 `GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character, by the Unicode data of the PHP runtime (PHP 8.3: Unicode 15.0, 8.4: 16.0, 8.5: 17.0). On PostgreSQL and SQLite a `filter[q]` longer than 200 characters matches nothing, a NUL byte or invalid UTF-8 matches nothing on every database, and MySQL and MariaDB collations also equate composed and decomposed accents while PostgreSQL and SQLite compare the characters as stored. Which pages are listed still depends on the actor's permissions.
 
 ### Links

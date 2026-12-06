@@ -54,6 +54,15 @@ class FulltextFilter extends AbstractFulltextFilter
     }
 
     /**
+     * The case patterns match one title character per query character, so a longer query cannot
+     * match; rejecting it also keeps the built pattern bounded.
+     */
+    protected function longerThanAnyTitle(string $value): bool
+    {
+        return mb_strlen($value) > Page::TITLE_MAX_LENGTH;
+    }
+
+    /**
      * @param Builder<Page> $query
      */
     protected function matchLike(Builder $query, string $value): void
@@ -62,13 +71,11 @@ class FulltextFilter extends AbstractFulltextFilter
     }
 
     /**
-     * The pattern matches one title character per query character, so a longer query cannot match.
-     *
      * @param Builder<Page> $query
      */
     protected function matchPostgres(Builder $query, string $value): void
     {
-        if (mb_strlen($value) > Page::TITLE_MAX_LENGTH) {
+        if ($this->longerThanAnyTitle($value)) {
             $query->whereRaw('0 = 1');
 
             return;
@@ -78,13 +85,11 @@ class FulltextFilter extends AbstractFulltextFilter
     }
 
     /**
-     * The pattern matches one title character per query character, so a longer query cannot match.
-     *
      * @param Builder<Page> $query
      */
     protected function matchSqlite(Builder $query, string $value): void
     {
-        if (mb_strlen($value) > Page::TITLE_MAX_LENGTH) {
+        if ($this->longerThanAnyTitle($value)) {
             $query->whereRaw('0 = 1');
 
             return;
