@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 class CaseInsensitivePatternTest extends TestCase
 {
-    private const string ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\]^_`{|}~';
+    protected const string ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\]^_`{|}~';
 
     /**
      * @param list<string> $expected
@@ -166,7 +166,7 @@ class CaseInsensitivePatternTest extends TestCase
     /**
      * @return iterable<string>
      */
-    private static function characters(): iterable
+    protected static function characters(): iterable
     {
         for ($codePoint = 0; $codePoint <= 0x10FFFF; $codePoint++) {
             if ($codePoint < 0xD800 || $codePoint > 0xDFFF) {

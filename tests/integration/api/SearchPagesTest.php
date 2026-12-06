@@ -11,6 +11,7 @@
 
 namespace FoF\Pages\Tests\integration\api;
 
+use Flarum\Group\Group;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
@@ -76,6 +77,7 @@ class SearchPagesTest extends TestCase
                     $titles
                 ),
                 ['id' => 101, 'title' => 'Rules archive', 'slug' => 'rules-archive', 'content' => '<t>Archive</t>', 'is_hidden' => true],
+                ['id' => 102, 'title' => 'Moderator rules', 'slug' => 'moderator-rules', 'content' => '<t>Moderators</t>', 'is_hidden' => false, 'is_restricted' => true],
             ],
         ]);
     }
@@ -91,59 +93,95 @@ class SearchPagesTest extends TestCase
     }
 
     /**
-     * Hidden pages need `fof-pages.viewHidden`, which only the admin has.
+     * Hidden pages need `fof-pages.viewHidden` and restricted pages `fof-pages.viewRestricted`, which
+     * only the admin has here.
      *
      * @return array<string, array{authenticatedAs: int|null, query: string, expectedIds: list<int>}>
      */
     public static function visibilityProvider(): array
     {
         return [
-            'admin finds a hidden page by substring'           => ['authenticatedAs' => 1, 'query' => 'ules', 'expectedIds' => [1, 101]],
+            'admin finds a hidden page by substring'           => ['authenticatedAs' => 1, 'query' => 'ules', 'expectedIds' => [1, 101, 102]],
             'member does not find a hidden page'               => ['authenticatedAs' => 2, 'query' => 'ules', 'expectedIds' => [1]],
             'guest does not find a hidden page'                => ['authenticatedAs' => null, 'query' => 'ules', 'expectedIds' => [1]],
             'admin matches ascii in any case'                  => ['authenticatedAs' => 1, 'query' => 'HOUSE', 'expectedIds' => [1]],
             'guest matches ascii in any case'                  => ['authenticatedAs' => null, 'query' => 'house', 'expectedIds' => [1]],
-            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 34), 101]],
+            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 34), 101, 102]],
             'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => range(1, 34)],
             'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => range(1, 34)],
         ];
     }
 
     /**
+     * @param list<string> $permissions
+     * @param list<int>    $expectedIds
+     */
+    #[Test]
+    #[DataProvider('restrictedPageProvider')]
+    public function it_finds_a_restricted_page_only_for_actors_allowed_to_view_restricted_pages(?int $authenticatedAs, array $permissions, array $expectedIds): void
+    {
+        $this->prepareDatabase([
+            'group_permission' => array_map(fn (string $permission) => ['group_id' => Group::MEMBER_ID, 'permission' => $permission], $permissions),
+        ]);
+
+        $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages($authenticatedAs, 'rules')));
+    }
+
+    /**
+     * @return array<string, array{authenticatedAs: int|null, permissions: list<string>, expectedIds: list<int>}>
+     */
+    public static function restrictedPageProvider(): array
+    {
+        return [
+            'admin'                             => ['authenticatedAs' => 1, 'permissions' => [], 'expectedIds' => [1, 101, 102]],
+            'member allowed to view restricted' => ['authenticatedAs' => 2, 'permissions' => ['fof-pages.viewRestricted'], 'expectedIds' => [1, 102]],
+            'member'                            => ['authenticatedAs' => 2, 'permissions' => [], 'expectedIds' => [1]],
+            'guest'                             => ['authenticatedAs' => null, 'permissions' => [], 'expectedIds' => [1]],
+        ];
+    }
+
+    /**
+     * @param list<int> $expectedIds
+     */
+    #[Test]
+    #[DataProvider('literalQueryProvider')]
+    public function it_matches_the_query_literally_and_in_any_case(string $query, array $expectedIds): void
+    {
+        $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages(1, $query)));
+    }
+
+    /**
      * Every query asserts only what all drivers match: MySQL's utf8mb4_unicode_ci also ignores accents
      * and equates `ß` with `ss`, so decoys differ from the match by more than that. Characters MySQL's
      * collation folds differently (`ẞ`, `İ`) are covered by CaseInsensitivePatternTest.
+     *
+     * @return array<string, array{query: string, expectedIds: list<int>}>
      */
-    #[Test]
-    public function it_matches_the_query_literally_and_in_any_case(): void
+    public static function literalQueryProvider(): array
     {
-        $queries = [
-            'percent is literal'                         => ['50%', [3]],
-            'underscore is literal'                      => ['e_c', [5]],
-            'backslash is literal'                       => [':\\U', [7]],
-            'asterisk is literal'                        => ['C*', [9]],
-            'question mark is literal'                   => ['y?', [11]],
-            'brackets are literal'                       => ['[draft]', [13]],
-            'caret is literal'                           => ['^2', [16]],
-            'dot is literal'                             => ['1.5', [19]],
-            'parentheses, bar and dollar are literal'    => ['a(b|c)$', [27]],
-            'braces are literal'                         => ['x{2}', [29]],
-            'plus is literal'                            => ['a+b', [31]],
-            'hyphen is literal'                          => ['a-b', [32]],
-            'lowercase accented query matches uppercase' => ['école', [21]],
-            'lowercase umlaut query matches uppercase'   => ['ärger', [23]],
-            'uppercase umlaut query matches mixed case'  => ['ÄRGER', [23]],
-            'capital sigma matches final sigma'          => ['ΟΔΥΣΣΕΥΣ', [24]],
-            'final sigma matches capital sigma'          => ['σας', [26]],
-            'a query as long as a title matches it'      => [str_pad('Long title', 200, '.'), [34]],
-            'invalid utf-8 matches nothing'              => ["Why\xFF", []],
-            'a nul byte matches nothing'                 => ["Why\0", []],
-            'an overlong query matches nothing'          => [str_repeat('é', 30000), []],
+        return [
+            'percent is literal'                         => ['query' => '50%', 'expectedIds' => [3]],
+            'underscore is literal'                      => ['query' => 'e_c', 'expectedIds' => [5]],
+            'backslash is literal'                       => ['query' => ':\\U', 'expectedIds' => [7]],
+            'asterisk is literal'                        => ['query' => 'C*', 'expectedIds' => [9]],
+            'question mark is literal'                   => ['query' => 'y?', 'expectedIds' => [11]],
+            'brackets are literal'                       => ['query' => '[draft]', 'expectedIds' => [13]],
+            'caret is literal'                           => ['query' => '^2', 'expectedIds' => [16]],
+            'dot is literal'                             => ['query' => '1.5', 'expectedIds' => [19]],
+            'parentheses, bar and dollar are literal'    => ['query' => 'a(b|c)$', 'expectedIds' => [27]],
+            'braces are literal'                         => ['query' => 'x{2}', 'expectedIds' => [29]],
+            'plus is literal'                            => ['query' => 'a+b', 'expectedIds' => [31]],
+            'hyphen is literal'                          => ['query' => 'a-b', 'expectedIds' => [32]],
+            'lowercase accented query matches uppercase' => ['query' => 'école', 'expectedIds' => [21]],
+            'lowercase umlaut query matches uppercase'   => ['query' => 'ärger', 'expectedIds' => [23]],
+            'uppercase umlaut query matches mixed case'  => ['query' => 'ÄRGER', 'expectedIds' => [23]],
+            'capital sigma matches final sigma'          => ['query' => 'ΟΔΥΣΣΕΥΣ', 'expectedIds' => [24]],
+            'final sigma matches capital sigma'          => ['query' => 'σας', 'expectedIds' => [26]],
+            'a query as long as a title matches it'      => ['query' => str_pad('Long title', 200, '.'), 'expectedIds' => [34]],
+            'invalid utf-8 matches nothing'              => ['query' => "Why\xFF", 'expectedIds' => []],
+            'a nul byte matches nothing'                 => ['query' => "Why\0", 'expectedIds' => []],
+            'an overlong query matches nothing'          => ['query' => str_repeat('é', 30000), 'expectedIds' => []],
         ];
-
-        foreach ($queries as $label => [$query, $expectedIds]) {
-            $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages(1, $query, $label)), $label);
-        }
     }
 
     /**
@@ -225,7 +263,7 @@ class SearchPagesTest extends TestCase
      *
      * @return list<list<int>> the page ids of each response
      */
-    protected function searchPages(?int $authenticatedAs, string $query, string $label = ''): array
+    protected function searchPages(?int $authenticatedAs, string $query): array
     {
         $queryParams = ['filter' => ['q' => $query], 'page' => ['total' => 0]];
         $responses = [];
@@ -237,7 +275,7 @@ class SearchPagesTest extends TestCase
             );
             $body = json_decode((string) $response->getBody(), true);
 
-            $this->assertEquals(200, $response->getStatusCode(), $label.' '.$response->getBody());
+            $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
 
             $responses[] = array_map(fn (array $page) => (int) $page['id'], $body['data']);
             $queryParams = null;

@@ -82,6 +82,7 @@ class CaseInsensitivePattern
 
         return array_values(array_unique(array_filter(
             [
+                $character,
                 $folded,
                 mb_convert_case($folded, MB_CASE_UPPER_SIMPLE),
                 mb_convert_case($folded, MB_CASE_TITLE_SIMPLE),
