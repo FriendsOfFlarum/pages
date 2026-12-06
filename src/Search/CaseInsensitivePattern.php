@@ -15,6 +15,8 @@ namespace FoF\Pages\Search;
  * Case-insensitive substring patterns that do not depend on the database's locale: every character
  * of the query becomes a class of the characters with the same simple case folding, the equivalence
  * PCRE's /iu uses (UTS #18 RL1.5).
+ *
+ * @internal
  */
 class CaseInsensitivePattern
 {
@@ -70,7 +72,7 @@ class CaseInsensitivePattern
     }
 
     /**
-     * The characters with the same simple case folding as the given one, in code point order.
+     * The characters with the same simple case folding as the given one.
      *
      * @return list<string>
      */
@@ -78,7 +80,7 @@ class CaseInsensitivePattern
     {
         $folded = mb_convert_case($character, MB_CASE_FOLD_SIMPLE);
 
-        $variants = array_unique(array_filter(
+        return array_values(array_unique(array_filter(
             [
                 $folded,
                 mb_convert_case($folded, MB_CASE_UPPER_SIMPLE),
@@ -87,11 +89,7 @@ class CaseInsensitivePattern
                 ...(static::UNMAPPED_CASE_VARIANTS[$folded] ?? []),
             ],
             fn (string $variant) => mb_convert_case($variant, MB_CASE_FOLD_SIMPLE) === $folded
-        ));
-
-        usort($variants, fn (string $first, string $second) => mb_ord($first) <=> mb_ord($second));
-
-        return $variants;
+        )));
     }
 
     /**

@@ -177,6 +177,31 @@ class SearchPagesTest extends TestCase
         }
     }
 
+    /**
+     * "xaQb" catches a wildcard, "xab" a quantifier or alternation, the matching title an anchor or
+     * escape; a syntax error throws.
+     */
+    #[Test]
+    public function every_ascii_punctuation_character_is_literal_in_the_postgresql_pattern(): void
+    {
+        if ($this->database()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('PostgreSQL only.');
+        }
+
+        $matches = fn (string $title, string $pattern): bool => $this->database()->selectOne(
+            'select cast(? as text) ~ cast(? as text) as matches',
+            [$title, $pattern]
+        )->matches;
+
+        foreach (str_split('!"#$%&\'()*+,-./:;<=>?@[\]^_`{|}~') as $character) {
+            $pattern = CaseInsensitivePattern::posixRegex("a{$character}b");
+
+            $this->assertTrue($matches("xa{$character}by", $pattern), "a{$character}b in xa{$character}by");
+            $this->assertFalse($matches('xaQb', $pattern), "a{$character}b in xaQb");
+            $this->assertFalse($matches('xab', $pattern), "a{$character}b in xab");
+        }
+    }
+
     #[Test]
     public function following_next_links_without_total_lists_every_match_once(): void
     {

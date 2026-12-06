@@ -33,6 +33,8 @@ class Page extends AbstractModel
     use ScopeVisibilityTrait;
     use HasFactory;
 
+    public const int TITLE_MAX_LENGTH = 200;
+
     protected $table = 'pages';
 
     protected $casts = [

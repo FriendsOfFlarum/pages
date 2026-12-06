@@ -14,17 +14,15 @@ namespace FoF\Pages\Search;
 use Flarum\Search\AbstractFulltextFilter;
 use Flarum\Search\Database\DatabaseSearchState;
 use Flarum\Search\SearchState;
+use FoF\Pages\Page;
 
 /**
  * @extends AbstractFulltextFilter<DatabaseSearchState>
+ *
+ * @internal
  */
 class FulltextFilter extends AbstractFulltextFilter
 {
-    /**
-     * The length of the title column and of PageResource's title field.
-     */
-    protected const int TITLE_MAX_LENGTH = 200;
-
     /**
      * MySQL and MariaDB compare in the tables' case-insensitive collation; SQLite and PostgreSQL
      * fold case by locale or ASCII only, so they match a pattern of every case variant instead.
@@ -36,7 +34,7 @@ class FulltextFilter extends AbstractFulltextFilter
 
         $unmatchable = !mb_check_encoding($value, 'UTF-8') || str_contains($value, "\0")
             // SQLite's and PostgreSQL's patterns match one title character per query character.
-            || (in_array($driver, ['pgsql', 'sqlite'], true) && mb_strlen($value) > static::TITLE_MAX_LENGTH);
+            || (in_array($driver, ['pgsql', 'sqlite'], true) && mb_strlen($value) > Page::TITLE_MAX_LENGTH);
 
         if ($unmatchable) {
             $query->whereRaw('0 = 1');
@@ -44,12 +42,10 @@ class FulltextFilter extends AbstractFulltextFilter
             return;
         }
 
-        $title = $query->getGrammar()->wrap('pages.title');
-
         match ($driver) {
             'mysql', 'mariadb' => $query->whereLike('pages.title', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $value).'%'),
-            'pgsql'            => $query->whereRaw("$title ~ ?", [CaseInsensitivePattern::posixRegex($value)]),
-            'sqlite'           => $query->whereRaw("$title GLOB ?", [CaseInsensitivePattern::glob($value)]),
+            'pgsql'            => $query->whereRaw($query->getGrammar()->wrap('pages.title').' ~ ?', [CaseInsensitivePattern::posixRegex($value)]),
+            'sqlite'           => $query->whereRaw($query->getGrammar()->wrap('pages.title').' GLOB ?', [CaseInsensitivePattern::glob($value)]),
             default            => throw new \RuntimeException("Page search does not support the $driver database driver."),
         };
     }
