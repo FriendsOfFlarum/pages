@@ -12,20 +12,18 @@
 namespace FoF\Pages\Search;
 
 /**
- * Case-insensitive substring patterns that do not depend on the database's locale:
- * every character of the query is widened to a class of all its case variants.
+ * Case-insensitive substring patterns that do not depend on the database's locale: every character
+ * of the query becomes a class of the characters with the same simple case folding, the equivalence
+ * PCRE's /iu uses (UTS #18 RL1.5).
  */
-final class CaseInsensitivePattern
+class CaseInsensitivePattern
 {
-    private const CASE_MAPPINGS = [MB_CASE_LOWER_SIMPLE, MB_CASE_UPPER_SIMPLE, MB_CASE_TITLE_SIMPLE, MB_CASE_FOLD_SIMPLE];
-
     /**
-     * Case variants that map towards the key but that no chain of mappings from the key reaches.
-     * Every other member of their closure reaches the key, so one lookup completes it. Pinned by
-     * CaseInsensitivePatternTest, which compares every closure with one built from all mappings.
+     * Characters whose simple case folding is the key but that neither the key nor its upper-, title-
+     * or lowercase mapping is. Derived from the Unicode data bundled with PHP 8.3 (Unicode 15.0), 8.4
+     * (16.0) and 8.5 (17.0); an entry a version does not fold to its key is dropped at runtime.
      */
-    private const REVERSE_CASE_VARIANTS = [
-        'i' => ["\u{0130}", "\u{0131}"], // latin capital letter i with dot above, latin small letter dotless i
+    protected const array UNMAPPED_CASE_VARIANTS = [
         'k' => ["\u{212A}"], // kelvin sign
         's' => ["\u{017F}"], // latin small letter long s
         'ß' => ["\u{1E9E}"], // latin capital letter sharp s
@@ -55,71 +53,62 @@ final class CaseInsensitivePattern
         'ﬆ' => ["\u{FB05}"], // latin small ligature long s t
     ];
 
-    /**
-     * A SQLite GLOB pattern. No case class contains `]`, `^`, `-` or `[`, so none can negate or form a range.
-     */
+    protected const array GLOB_WILDCARDS = ['*', '?', '['];
+
+    protected const string ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\]^_`{|}~';
+
     public static function glob(string $value): string
     {
-        $pattern = '';
-
-        foreach (mb_str_split($value) as $character) {
-            $variants = self::caseVariants($character);
-
-            $pattern .= match (true) {
-                count($variants) > 1                        => '['.implode('', $variants).']',
-                in_array($character, ['*', '?', '['], true) => "[$character]",
-                default                                     => $character,
-            };
-        }
+        $pattern = static::characterClasses($value, fn (string $character) => in_array($character, static::GLOB_WILDCARDS, true) ? "[$character]" : $character);
 
         return "*$pattern*";
     }
 
-    /**
-     * An unanchored PostgreSQL regular expression for the `~` operator.
-     */
     public static function posixRegex(string $value): string
     {
-        $pattern = '';
-
-        foreach (mb_str_split($value) as $character) {
-            $variants = self::caseVariants($character);
-
-            $pattern .= match (true) {
-                count($variants) > 1                                 => '['.implode('', $variants).']',
-                strlen($character) === 1 && ctype_punct($character) => '\\'.$character,
-                default                                              => $character,
-            };
-        }
-
-        return $pattern;
+        return static::characterClasses($value, fn (string $character) => str_contains(static::ASCII_PUNCTUATION, $character) ? '\\'.$character : $character);
     }
 
     /**
-     * Every character connected to the given one by any chain of simple case mappings, in code point order.
+     * The characters with the same simple case folding as the given one, in code point order.
      *
      * @return list<string>
      */
     public static function caseVariants(string $character): array
     {
-        $variants = [$character];
+        $folded = mb_convert_case($character, MB_CASE_FOLD_SIMPLE);
 
-        for ($index = 0; $index < count($variants); $index++) {
-            $linked = self::REVERSE_CASE_VARIANTS[$variants[$index]] ?? [];
-
-            foreach (self::CASE_MAPPINGS as $mapping) {
-                $linked[] = mb_convert_case($variants[$index], $mapping);
-            }
-
-            foreach ($linked as $variant) {
-                if (!in_array($variant, $variants, true)) {
-                    $variants[] = $variant;
-                }
-            }
-        }
+        $variants = array_unique(array_filter(
+            [
+                $folded,
+                mb_convert_case($folded, MB_CASE_UPPER_SIMPLE),
+                mb_convert_case($folded, MB_CASE_TITLE_SIMPLE),
+                mb_convert_case($folded, MB_CASE_LOWER_SIMPLE),
+                ...(static::UNMAPPED_CASE_VARIANTS[$folded] ?? []),
+            ],
+            fn (string $variant) => mb_convert_case($variant, MB_CASE_FOLD_SIMPLE) === $folded
+        ));
 
         usort($variants, fn (string $first, string $second) => mb_ord($first) <=> mb_ord($second));
 
         return $variants;
+    }
+
+    /**
+     * No case class contains ASCII punctuation, so none can negate, form a range or end early.
+     *
+     * @param callable(string): string $quote quotes a character that has no case variants
+     */
+    protected static function characterClasses(string $value, callable $quote): string
+    {
+        $pattern = '';
+
+        foreach (mb_str_split($value) as $character) {
+            $variants = static::caseVariants($character);
+
+            $pattern .= count($variants) > 1 ? '['.implode('', $variants).']' : $quote($character);
+        }
+
+        return $pattern;
     }
 }

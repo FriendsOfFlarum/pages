@@ -15,6 +15,7 @@ use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
 use FoF\Pages\Page;
+use FoF\Pages\Search\CaseInsensitivePattern;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,7 +57,14 @@ class SearchPagesTest extends TestCase
             24 => 'Οδυσσευς',
             25 => 'Οδυσσεια',
             26 => 'ΣΑΣ',
-            27 => 'İstanbul',
+            27 => 'Regex a(b|c)$',
+            28 => 'Tab',
+            29 => 'Twice x{2}',
+            30 => 'Boxx',
+            31 => 'Sum a+b',
+            32 => 'Range a-b',
+            33 => 'Range ab',
+            34 => str_pad('Long title', 200, '.'),
         ];
 
         $this->prepareDatabase([
@@ -76,21 +84,18 @@ class SearchPagesTest extends TestCase
      * @param list<int> $expectedIds
      */
     #[Test]
-    #[DataProvider('searchProvider')]
+    #[DataProvider('visibilityProvider')]
     public function it_lists_the_visible_pages_whose_title_contains_the_query(?int $authenticatedAs, string $query, array $expectedIds): void
     {
         $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages($authenticatedAs, $query)));
     }
 
     /**
-     * Hidden pages need `fof-pages.viewHidden`, which only the admin has. Every row asserts only what all
-     * drivers match: MySQL's utf8mb4_unicode_ci also ignores accents and equates `ß` with `ss`, so decoys
-     * differ from the match by more than that. Characters MySQL's collation does not fold (`ẞ`) are
-     * covered by CaseInsensitivePatternTest.
+     * Hidden pages need `fof-pages.viewHidden`, which only the admin has.
      *
      * @return array<string, array{authenticatedAs: int|null, query: string, expectedIds: list<int>}>
      */
-    public static function searchProvider(): array
+    public static function visibilityProvider(): array
     {
         return [
             'admin finds a hidden page by substring'           => ['authenticatedAs' => 1, 'query' => 'ules', 'expectedIds' => [1, 101]],
@@ -98,24 +103,78 @@ class SearchPagesTest extends TestCase
             'guest does not find a hidden page'                => ['authenticatedAs' => null, 'query' => 'ules', 'expectedIds' => [1]],
             'admin matches ascii in any case'                  => ['authenticatedAs' => 1, 'query' => 'HOUSE', 'expectedIds' => [1]],
             'guest matches ascii in any case'                  => ['authenticatedAs' => null, 'query' => 'house', 'expectedIds' => [1]],
-            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 27), 101]],
-            'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => range(1, 27)],
-            'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => range(1, 27)],
-            'percent is literal'                               => ['authenticatedAs' => 1, 'query' => '50%', 'expectedIds' => [3]],
-            'underscore is literal'                            => ['authenticatedAs' => 1, 'query' => 'e_c', 'expectedIds' => [5]],
-            'backslash is literal'                             => ['authenticatedAs' => 1, 'query' => ':\U', 'expectedIds' => [7]],
-            'asterisk is literal'                              => ['authenticatedAs' => 1, 'query' => 'C*', 'expectedIds' => [9]],
-            'question mark is literal'                         => ['authenticatedAs' => 1, 'query' => 'y?', 'expectedIds' => [11]],
-            'brackets are literal'                             => ['authenticatedAs' => 1, 'query' => '[draft]', 'expectedIds' => [13]],
-            'caret is literal'                                 => ['authenticatedAs' => 1, 'query' => '^2', 'expectedIds' => [16]],
-            'dot is literal'                                   => ['authenticatedAs' => 1, 'query' => '1.5', 'expectedIds' => [19]],
-            'lowercase accented query matches uppercase'       => ['authenticatedAs' => null, 'query' => 'école', 'expectedIds' => [21]],
-            'lowercase umlaut query matches uppercase'         => ['authenticatedAs' => null, 'query' => 'ärger', 'expectedIds' => [23]],
-            'uppercase umlaut query matches mixed case'        => ['authenticatedAs' => null, 'query' => 'ÄRGER', 'expectedIds' => [23]],
-            'capital sigma matches final sigma'                => ['authenticatedAs' => null, 'query' => 'ΟΔΥΣΣΕΥΣ', 'expectedIds' => [24]],
-            'final sigma matches capital sigma'                => ['authenticatedAs' => null, 'query' => 'σας', 'expectedIds' => [26]],
-            'dotted capital i matches plain i'                 => ['authenticatedAs' => null, 'query' => 'istanbul', 'expectedIds' => [27]],
+            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 34), 101]],
+            'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => range(1, 34)],
+            'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => range(1, 34)],
         ];
+    }
+
+    /**
+     * Every query asserts only what all drivers match: MySQL's utf8mb4_unicode_ci also ignores accents
+     * and equates `ß` with `ss`, so decoys differ from the match by more than that. Characters MySQL's
+     * collation folds differently (`ẞ`, `İ`) are covered by CaseInsensitivePatternTest.
+     */
+    #[Test]
+    public function it_matches_the_query_literally_and_in_any_case(): void
+    {
+        $queries = [
+            'percent is literal'                         => ['50%', [3]],
+            'underscore is literal'                      => ['e_c', [5]],
+            'backslash is literal'                       => [':\\U', [7]],
+            'asterisk is literal'                        => ['C*', [9]],
+            'question mark is literal'                   => ['y?', [11]],
+            'brackets are literal'                       => ['[draft]', [13]],
+            'caret is literal'                           => ['^2', [16]],
+            'dot is literal'                             => ['1.5', [19]],
+            'parentheses, bar and dollar are literal'    => ['a(b|c)$', [27]],
+            'braces are literal'                         => ['x{2}', [29]],
+            'plus is literal'                            => ['a+b', [31]],
+            'hyphen is literal'                          => ['a-b', [32]],
+            'lowercase accented query matches uppercase' => ['école', [21]],
+            'lowercase umlaut query matches uppercase'   => ['ärger', [23]],
+            'uppercase umlaut query matches mixed case'  => ['ÄRGER', [23]],
+            'capital sigma matches final sigma'          => ['ΟΔΥΣΣΕΥΣ', [24]],
+            'final sigma matches capital sigma'          => ['σας', [26]],
+            'a query as long as a title matches it'      => [str_pad('Long title', 200, '.'), [34]],
+            'invalid utf-8 matches nothing'              => ["Why\xFF", []],
+            'a nul byte matches nothing'                 => ["Why\0", []],
+            'an overlong query matches nothing'          => [str_repeat('é', 30000), []],
+        ];
+
+        foreach ($queries as $label => [$query, $expectedIds]) {
+            $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages(1, $query, $label)), $label);
+        }
+    }
+
+    /**
+     * Under the "C" collation PostgreSQL folds only ASCII case, so a match here cannot come from the
+     * database's ctype.
+     */
+    #[Test]
+    public function the_postgresql_pattern_matches_any_case_under_the_c_collation(): void
+    {
+        if ($this->database()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('PostgreSQL only.');
+        }
+
+        $matches = fn (string $title, string $pattern): bool => $this->database()->selectOne(
+            'select (cast(? as text) collate "C") ~ ? as matches',
+            [$title, $pattern]
+        )->matches;
+
+        $this->assertFalse($matches('École des fans', '(?i)école'), 'expected the C collation to fold only ASCII case');
+
+        $rows = [
+            ['école', 'École des fans', true],
+            ['ÉCOLE', 'école', true],
+            ['ärger', 'Ärger im Forum', true],
+            ['ΟΔΥΣΣΕΥΣ', 'Οδυσσευς', true],
+            ['ΟΔΥΣΣΕΥΣ', 'Οδυσσεια', false],
+        ];
+
+        foreach ($rows as [$query, $title, $expected]) {
+            $this->assertSame($expected, $matches($title, CaseInsensitivePattern::posixRegex($query)), "$query in $title");
+        }
     }
 
     #[Test]
@@ -141,7 +200,7 @@ class SearchPagesTest extends TestCase
      *
      * @return list<list<int>> the page ids of each response
      */
-    protected function searchPages(?int $authenticatedAs, string $query): array
+    protected function searchPages(?int $authenticatedAs, string $query, string $label = ''): array
     {
         $queryParams = ['filter' => ['q' => $query], 'page' => ['total' => 0]];
         $responses = [];
@@ -153,7 +212,7 @@ class SearchPagesTest extends TestCase
             );
             $body = json_decode((string) $response->getBody(), true);
 
-            $this->assertEquals(200, $response->getStatusCode(), (string) $response->getBody());
+            $this->assertEquals(200, $response->getStatusCode(), $label.' '.$response->getBody());
 
             $responses[] = array_map(fn (array $page) => (int) $page['id'], $body['data']);
             $queryParams = null;
