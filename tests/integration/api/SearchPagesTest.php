@@ -110,7 +110,7 @@ class SearchPagesTest extends TestCase
             Page::class => [
                 ...array_map(
                     fn (int $id) => ['id' => $id, 'title' => "Chapter $id", 'slug' => "chapter-$id", 'content' => '<t>Chapter</t>', 'is_hidden' => false],
-                    range(101, 140)
+                    range(101, 145)
                 ),
                 ['id' => 200, 'title' => 'Glossary', 'slug' => 'glossary', 'content' => '<t>Glossary</t>', 'is_hidden' => false],
             ],
@@ -120,8 +120,8 @@ class SearchPagesTest extends TestCase
         $ids = [];
         $pageSizes = [];
 
-        // Two full pages: the last one must not link to an empty third.
-        while ($query !== null && count($pageSizes) < 3) {
+        // One request more than there are pages, so a next link past the last one shows as an extra entry.
+        while ($query !== null && count($pageSizes) < 4) {
             $response = $this->send($this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams($query));
             $body = (string) $response->getBody();
 
@@ -139,10 +139,10 @@ class SearchPagesTest extends TestCase
             }
         }
 
-        $this->assertSame([20, 20], $pageSizes);
+        $this->assertSame([20, 20, 5], $pageSizes);
 
         sort($ids);
-        $this->assertSame(range(101, 140), $ids);
+        $this->assertSame(range(101, 145), $ids);
     }
 
     /**
