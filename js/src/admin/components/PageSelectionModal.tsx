@@ -23,7 +23,7 @@ interface PageSearch {
   pages: Page[];
   hasMore: boolean;
   loading: boolean;
-  // Set by a failed request and kept while it is retried.
+  // Stays set while the failed request is retried.
   failed: boolean;
 }
 
