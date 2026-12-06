@@ -18,7 +18,7 @@ export interface ISelectPageSettingComponentAttrs extends CommonFieldOptions {
   disabled?: boolean;
 }
 
-type PageLookup = 'loading' | 'deleted' | 'failed';
+type PageLookup = 'loading' | 'retrying' | 'deleted' | 'failed';
 
 export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
@@ -51,12 +51,15 @@ export default class SelectPageSettingComponent<
             {this.attrs.help}
           </div>
         )}
-        <div id={this.currentPageElementId} className="SelectPageSettingComponent-current">
-          {this.currentPageView(value)}
+        <div className="SelectPageSettingComponent-current">
+          <span id={this.currentPageElementId} aria-live="polite">
+            {this.currentPageView(value)}
+          </span>
+          {this.retryButtonView(value)}
         </div>
         <div className="Form-group Form-controls">
           <Button
-            className={classList('Button', this.attrs.className)}
+            className={classList('Button SelectPageSettingComponent-choose', this.attrs.className)}
             icon="fas fa-file-alt"
             aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
             disabled={this.attrs.disabled}
@@ -65,7 +68,7 @@ export default class SelectPageSettingComponent<
             {app.translator.trans('fof-pages.admin.select_page_setting.choose_button')}
           </Button>
           {value !== '' && (
-            <Button className="Button Button--link" disabled={this.attrs.disabled} onclick={() => this.attrs.settingValue('')}>
+            <Button className="Button Button--link" disabled={this.attrs.disabled} onclick={() => this.clear()}>
               {app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
             </Button>
           )}
@@ -93,7 +96,33 @@ export default class SelectPageSettingComponent<
       return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
     }
 
+    // The Retry button shows the spinner; the emptied text lets a renewed failure be announced again.
+    if (this.lookups.get(value) === 'retrying') return null;
+
     return <LoadingIndicator size="small" display="inline" />;
+  }
+
+  protected retryButtonView(value: string): Mithril.Children {
+    const lookup = this.lookups.get(value);
+
+    if ((lookup !== 'failed' && lookup !== 'retrying') || this.pageWithTitle(value)) return null;
+
+    const retrying = lookup === 'retrying';
+
+    // Button's loading drops onclick but sets no disabled attribute, so the button keeps focus.
+    return (
+      <Button
+        className="Button Button--link"
+        loading={retrying}
+        aria-describedby={this.currentPageElementId}
+        aria-disabled={retrying ? 'true' : undefined}
+        aria-busy={retrying ? 'true' : undefined}
+        disabled={this.attrs.disabled}
+        onclick={(event: MouseEvent) => this.retry(value, event.currentTarget as HTMLButtonElement)}
+      >
+        {app.translator.trans('fof-pages.admin.select_page_setting.retry_button')}
+      </Button>
+    );
   }
 
   protected choose(value: string): void {
@@ -106,6 +135,25 @@ export default class SelectPageSettingComponent<
       },
       true
     );
+  }
+
+  protected clear(): void {
+    this.attrs.settingValue('');
+    m.redraw.sync();
+    this.focusChooseButton();
+  }
+
+  protected retry(pageId: string, retryButton: HTMLButtonElement): void {
+    this.lookUpPage(pageId, 'retrying').then(() => {
+      if (this.lookups.get(pageId) === 'failed' || document.activeElement !== retryButton) return;
+
+      m.redraw.sync();
+      this.focusChooseButton();
+    });
+  }
+
+  protected focusChooseButton(): void {
+    this.element.querySelector<HTMLButtonElement>('.SelectPageSettingComponent-choose')!.focus();
   }
 
   protected value(): string {
@@ -125,9 +173,13 @@ export default class SelectPageSettingComponent<
 
     if (pageId === '' || this.lookups.has(pageId) || this.pageWithTitle(pageId)) return;
 
-    this.lookups.set(pageId, 'loading');
+    this.lookUpPage(pageId, 'loading');
+  }
 
-    app.store
+  protected lookUpPage(pageId: string, lookup: 'loading' | 'retrying'): Promise<void> {
+    this.lookups.set(pageId, lookup);
+
+    return app.store
       .find<Page>(
         'pages',
         pageId,
