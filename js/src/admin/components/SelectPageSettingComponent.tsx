@@ -89,7 +89,11 @@ export default class SelectPageSettingComponent<
     let pages: ApiResponsePlural<Page>;
 
     try {
-      pages = await app.store.find<Page[]>('pages', { page: { limit: 50, offset } });
+      pages = await app.store.find<Page[]>('pages', {
+        // Core types fields as string[], but the JSON:API server reads fields[<type>].
+        fields: { pages: 'title' } as unknown as string[],
+        page: { limit: 50, offset },
+      });
     } catch {
       this.loadFailed = true;
       m.redraw();
