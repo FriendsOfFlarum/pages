@@ -22,7 +22,7 @@ composer update fof/pages
 
 ### For developers
 
-Other extensions can let an admin pick one page, or none, for a setting. The field shows the chosen page's title with a button that opens a modal to search pages by title, and a button to clear the choice. The setting stores the page id, or an empty string for none. Draft and restricted pages show their badges in the field and the modal and can still be chosen. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
+Other extensions can let an admin pick one page, or none, for a setting. The field shows the chosen page's title with a button that opens a modal to search pages by title, and a button to clear the choice. The setting stores the page id, or an empty string for none; `0`, such as a numeric default, is also read as none. Draft and restricted pages show their badges in the field and the modal and can still be chosen. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
 
 ```ts
 import app from 'flarum/admin/app';
@@ -72,7 +72,7 @@ $pageId = $settings->get('acme-example.page_id');
 $page = $pageId ? Page::whereVisibleTo($actor)->find($pageId) : null;
 ```
 
-`GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character. Which pages are listed still depends on the actor's permissions.
+`GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character. On PostgreSQL and SQLite a `filter[q]` longer than 200 characters matches nothing, a NUL byte or invalid UTF-8 matches nothing on every database, and MySQL and MariaDB collations also equate composed and decomposed accents while PostgreSQL and SQLite compare the characters as stored. Which pages are listed still depends on the actor's permissions.
 
 ### Links
 

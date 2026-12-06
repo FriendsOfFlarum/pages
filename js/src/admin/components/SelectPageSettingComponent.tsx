@@ -28,8 +28,7 @@ export default class SelectPageSettingComponent<
   CustomAttrs extends ISelectPageSettingComponentAttrs = ISelectPageSettingComponentAttrs,
 > extends Component<CustomAttrs> {
   protected lookups = new Map<string, PageLookup>();
-  // The value whose lookup outcome the status region announces.
-  protected announcedPageId: string | null = null;
+  protected lookupAttempt = 0;
   protected readonly labelId = generateElementId();
   protected readonly currentPageElementId = generateElementId();
   protected readonly helpTextId = generateElementId();
@@ -40,14 +39,15 @@ export default class SelectPageSettingComponent<
     this.resolvePage();
   }
 
-  onbeforeupdate(vnode: Mithril.VnodeDOM<CustomAttrs, this>) {
-    super.onbeforeupdate(vnode);
+  onupdate(vnode: Mithril.VnodeDOM<CustomAttrs, this>) {
+    super.onupdate(vnode);
 
     this.resolvePage();
   }
 
   view() {
     const value = this.value();
+    const page = value === '' ? undefined : this.loadedPage(value);
 
     return (
       <div className={classList('Form-group SelectPageSettingComponent', this.attrs.containerClassName)} role="group" aria-labelledby={this.labelId}>
@@ -60,18 +60,17 @@ export default class SelectPageSettingComponent<
           </div>
         )}
         <div className="SelectPageSettingComponent-current">
-          <div id={this.currentPageElementId}>{this.currentPageView(value)}</div>
-          <div role="status" className="visually-hidden">
-            {this.announcedPageId === value && this.currentPageView(value)}
+          <div id={this.currentPageElementId} aria-live="polite">
+            {this.currentPageView(value, page)}
           </div>
-          {this.loadingView(value)}
-          {this.retryButtonView(value)}
+          {this.loadingView(value, page)}
+          {this.retryButtonView(value, page)}
         </div>
         <div className="Form-group Form-controls">
           <Button
             className={classList('Button SelectPageSettingComponent-choose', this.attrs.className)}
             icon="fas fa-file-alt"
-            aria-describedby={this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId}
+            aria-describedby={this.attrs.help ? this.helpTextId : undefined}
             disabled={this.attrs.disabled}
             onclick={() => this.choose(value)}
           >
@@ -87,12 +86,10 @@ export default class SelectPageSettingComponent<
     );
   }
 
-  protected currentPageView(value: string): Mithril.Children {
+  protected currentPageView(value: string, page: Page | undefined): Mithril.Children {
     if (value === '') {
       return app.translator.trans('fof-pages.admin.select_page_setting.none_label');
     }
-
-    const page = this.loadedPage(value);
 
     if (page) {
       return [
@@ -106,25 +103,29 @@ export default class SelectPageSettingComponent<
 
     const lookup = this.lookups.get(value);
 
-    if (lookup === 'loading' || lookup === 'retrying') return null;
-
     if (lookup === 'deleted') {
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    return app.translator.trans('fof-pages.admin.select_page_setting.load_error');
+    if (lookup !== 'failed') return null;
+
+    // A new node per attempt, so the live region announces a renewed failure.
+    return <span key={this.lookupAttempt}>{app.translator.trans('fof-pages.admin.select_page_setting.load_error')}</span>;
   }
 
-  protected loadingView(value: string): Mithril.Children {
-    if (this.lookups.get(value) !== 'loading' || this.loadedPage(value)) return null;
+  protected loadingView(value: string, page: Page | undefined): Mithril.Children {
+    const lookup = this.lookups.get(value);
+
+    // No lookup yet: onupdate starts it after this draw.
+    if (value === '' || page || (lookup && lookup !== 'loading')) return null;
 
     return <LoadingIndicator size="small" display="inline" />;
   }
 
-  protected retryButtonView(value: string): Mithril.Children {
+  protected retryButtonView(value: string, page: Page | undefined): Mithril.Children {
     const lookup = this.lookups.get(value);
 
-    if ((lookup !== 'failed' && lookup !== 'retrying') || this.loadedPage(value)) return null;
+    if ((lookup !== 'failed' && lookup !== 'retrying') || page) return null;
 
     const retrying = lookup === 'retrying';
 
@@ -157,7 +158,6 @@ export default class SelectPageSettingComponent<
 
   protected clear(): void {
     this.attrs.stream('');
-    m.redraw.sync();
     this.focusChooseButton();
   }
 
@@ -165,9 +165,6 @@ export default class SelectPageSettingComponent<
     this.lookUpPage(pageId, 'retrying').then(() => {
       if (this.lookups.get(pageId) === 'failed' || document.activeElement !== retryButton) return;
 
-      // Choose's description reads the outcome out once it has the focus.
-      this.announcedPageId = null;
-      m.redraw.sync();
       this.focusChooseButton();
     });
   }
@@ -177,8 +174,10 @@ export default class SelectPageSettingComponent<
   }
 
   protected value(): string {
-    // Numeric PHP setting defaults reach the stream as numbers.
-    return String(this.attrs.stream() ?? '');
+    // Numeric PHP setting defaults reach the stream as numbers; page ids start at 1, so 0 is none too.
+    const value = String(this.attrs.stream() ?? '');
+
+    return value === '0' ? '' : value;
   }
 
   // A record fetched elsewhere with a sparse fieldset may lack an attribute the field renders.
@@ -191,8 +190,6 @@ export default class SelectPageSettingComponent<
   protected resolvePage(): void {
     const pageId = this.value();
 
-    if (this.announcedPageId !== pageId) this.announcedPageId = null;
-
     if (pageId === '' || this.lookups.has(pageId) || this.loadedPage(pageId)) return;
 
     this.lookUpPage(pageId, 'loading');
@@ -200,8 +197,7 @@ export default class SelectPageSettingComponent<
 
   protected lookUpPage(pageId: string, lookup: 'loading' | 'retrying'): Promise<void> {
     this.lookups.set(pageId, lookup);
-    // Emptying the status region lets a renewed failure be announced again.
-    this.announcedPageId = null;
+    this.lookupAttempt++;
 
     return app.store
       .find<Page>(
@@ -220,12 +216,10 @@ export default class SelectPageSettingComponent<
           } else {
             this.lookups.set(pageId, 'deleted');
           }
-          this.announcedPageId = pageId;
           m.redraw();
         },
         (error: RequestError) => {
           this.lookups.set(pageId, error.status === 404 ? 'deleted' : 'failed');
-          this.announcedPageId = pageId;
           m.redraw();
         }
       );

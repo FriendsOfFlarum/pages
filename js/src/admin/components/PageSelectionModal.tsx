@@ -30,6 +30,7 @@ interface PageSearch {
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
   protected query = '';
   protected searches = new Map<string, PageSearch>();
+  protected loadAttempt = 0;
   protected scheduleSearch = debounce(250, () => this.search(this.searchQuery()));
   protected openedAs: ModalManagerState['modal'] = null;
   protected readonly badgesIdPrefix = generateElementId();
@@ -140,27 +141,37 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return <div role="status">{this.statusContent(search)}</div>;
   }
 
+  // Keyed by the query, so switching to a cached search with the same count is announced again.
   protected statusContent(search: PageSearch): Mithril.Children {
     if (search.loading || search.failed) return null;
 
+    const query = this.searchQuery();
+
     if (!search.pages.length) {
-      return <InfoTile icon="fas fa-search">{app.translator.trans('fof-pages.admin.page_selection_modal.empty_text')}</InfoTile>;
+      return (
+        <InfoTile key={query} icon="fas fa-search">
+          {app.translator.trans('fof-pages.admin.page_selection_modal.empty_text')}
+        </InfoTile>
+      );
     }
 
     return (
-      <span className="visually-hidden">
+      <span key={query} className="visually-hidden">
         {app.translator.trans('fof-pages.admin.page_selection_modal.results_text', { count: search.pages.length })}
       </span>
     );
   }
 
+  // Keyed per attempt, so a renewed failure is announced; the wrapper keeps the key out of the results' unkeyed children.
   protected errorView(search: PageSearch): Mithril.Children {
-    if (!search.failed || search.loading) return null;
-
     return (
-      <InfoTile icon="fas fa-exclamation-circle" role="alert">
-        {app.translator.trans('fof-pages.admin.page_selection_modal.search_error')}
-      </InfoTile>
+      <div>
+        {search.failed && !search.loading && (
+          <InfoTile key={this.loadAttempt} icon="fas fa-exclamation-circle" role="alert">
+            {app.translator.trans('fof-pages.admin.page_selection_modal.search_error')}
+          </InfoTile>
+        )}
+      </div>
     );
   }
 
@@ -224,6 +235,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     const search = this.searches.get(query) ?? { pages: [], hasMore: false, loading: false, failed: false };
 
     this.searches.set(query, { ...search, loading: true });
+    this.loadAttempt++;
     m.redraw();
 
     return app.store

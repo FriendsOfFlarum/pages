@@ -6,18 +6,34 @@ import ItemList from 'flarum/common/utils/ItemList';
 import Badge from 'flarum/common/components/Badge';
 
 export default class Page extends Model {
-  title = Model.attribute<string>('title');
-  createdAt = Model.attribute('createdAt', Model.transformDate);
-  updatedAt = Model.attribute('updatedAt', Model.transformDate);
-  content = Model.attribute('content');
-  contentHtml = Model.attribute('contentHtml');
-  contentPlain = computed('contentHtml', function (this: Page, contentHtml: unknown) {
-    return getPlainContent(contentHtml as string);
-  });
-  slug = Model.attribute<string>('slug');
-  isHidden = Model.attribute('isHidden');
-  isRestricted = Model.attribute('isRestricted');
-  isHtml = Model.attribute('isHtml');
+  title(): string {
+    return Model.attribute<string>('title').call(this);
+  }
+  createdAt(): Date | undefined {
+    return Model.attribute<Date | undefined, string | undefined>('createdAt', Model.transformDate).call(this);
+  }
+  updatedAt(): Date | null | undefined {
+    return Model.attribute<Date | null | undefined, string | null | undefined>('updatedAt', Model.transformDate).call(this);
+  }
+  content(): string | undefined {
+    return Model.attribute<string | undefined>('content').call(this);
+  }
+  contentHtml(): string {
+    return Model.attribute<string>('contentHtml').call(this);
+  }
+  contentPlain = computed<string>('contentHtml', (contentHtml) => getPlainContent(contentHtml as string));
+  slug(): string {
+    return Model.attribute<string>('slug').call(this);
+  }
+  isHidden(): boolean | undefined {
+    return Model.attribute<boolean | undefined>('isHidden').call(this);
+  }
+  isRestricted(): boolean | undefined {
+    return Model.attribute<boolean | undefined>('isRestricted').call(this);
+  }
+  isHtml(): boolean {
+    return Model.attribute<boolean>('isHtml').call(this);
+  }
 
   badges() {
     const items = new ItemList();
