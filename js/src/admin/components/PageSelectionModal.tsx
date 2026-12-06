@@ -81,7 +81,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
             this.query = query;
             this.scheduleSearch();
 
-            if (this.hasSettled(this.searchQuery())) this.shownQuery = this.searchQuery();
+            if (this.isShowable(this.searchQuery())) this.shownQuery = this.searchQuery();
 
             // Input's clear button unmounts once the query is empty and would take the focus with it.
             if (!query) this.searchInput().focus();
@@ -102,12 +102,12 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
     return this.query.trim();
   }
 
-  // oninit starts the search for the initial query; later shown queries have settled.
+  // oninit starts the search for the initial query, and shownQuery moves only to a query with a search.
   protected shownSearch(): PageSearch {
     return this.searches.get(this.shownQuery)!;
   }
 
-  protected hasSettled(query: string): boolean {
+  protected isShowable(query: string): boolean {
     const search = this.searches.get(query);
 
     // A failed first page is retried when the query comes back; only that retry's outcome is shown.

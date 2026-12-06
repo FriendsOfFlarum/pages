@@ -72,12 +72,12 @@ export default class SelectPageSettingComponent<
           {this.loadingView(value, page)}
           {this.retryButtonView(value, page)}
         </div>
-        <div className="Form-group Form-controls">{this.controlItems(value, page).toArray()}</div>
+        <div className="Form-group Form-controls">{this.controlItems(value).toArray()}</div>
       </div>
     );
   }
 
-  controlItems(value: string, page: Page | undefined): ItemList<Mithril.Children> {
+  controlItems(value: string): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();
     // The current page is described rather than announced: focus lands on Choose after every change.
     const describedBy = this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId;

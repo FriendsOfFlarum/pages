@@ -22,7 +22,7 @@ composer update fof/pages
 
 ### For developers
 
-Other extensions can let an admin pick one page, or none, for a setting. The field shows the chosen page's title with a button that opens a modal to search pages by title, and a button to clear the choice. The setting stores the page id, or an empty string for none; `0`, such as a numeric default, is also read as none. Draft and restricted pages show their badges in the field and the modal and can still be chosen. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
+Other extensions can let an admin pick one page, or none, for a setting. The field shows the chosen page's title with a button that opens a modal to search pages by title, and a button to clear the choice. The setting stores the page id, or an empty string for none; `0` or `false`, such as a setting default, is also read as none. Draft and restricted pages show their badges in the field and the modal and can still be chosen. Add `fof/pages` to the `require` section of your extension's `composer.json`, then register the setting:
 
 ```ts
 import app from 'flarum/admin/app';
@@ -53,7 +53,7 @@ export default [
 ];
 ```
 
-To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream` of the page id; it may hold a number, such as a numeric setting default, and `0` or `false` read as no page), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button). To add or replace controls, extend its `controlItems()`, an `ItemList` with the keys `choose` and `clear`.
+To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream` of the page id, read as above), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button). To add or replace controls, extend its `controlItems()`, an `ItemList` with the keys `choose` and, while a page is chosen, `clear`.
 
 To use the picker without the field, open `ext:fof/pages/admin/components/PageSelectionModal` with `selectedPageId` (the id of the page to mark as selected, or an empty string) and `onsubmit`, which receives the chosen `Page` model before the modal closes:
 
