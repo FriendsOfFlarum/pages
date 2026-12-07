@@ -86,7 +86,7 @@ class PageResource extends Resource\AbstractDatabaseResource
         return [
             Schema\Str::make('title')
                 ->requiredOnCreate()
-                ->maxLength(Page::TITLE_MAX_LENGTH)
+                ->maxLength(200)
                 ->writable(),
 
             Schema\Str::make('slug')
