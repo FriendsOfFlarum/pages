@@ -84,6 +84,7 @@ export default class SelectPageSettingComponent<
       <Button
         className={classList('Button SelectPageSettingComponent-choose', this.attrs.className)}
         icon="fas fa-file-alt"
+        aria-label={this.pageResolving(value, page) ? app.translator.trans('core.lib.loading_indicator.accessible_label') : undefined}
         aria-describedby={describedBy || undefined}
         disabled={this.attrs.disabled}
         onclick={() => this.choose(value)}
@@ -125,18 +126,22 @@ export default class SelectPageSettingComponent<
       ];
     }
 
-    const lookup = this.lookups.get(value);
+    if (this.pageResolving(value, page)) {
+      return <LoadingIndicator size="small" display="inline" />;
+    }
 
-    if (lookup === 'deleted') {
+    if (this.lookups.get(value) === 'deleted') {
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    if (lookup === 'failed' || lookup === 'retrying') {
-      return app.translator.trans('fof-pages.admin.select_page_setting.choose_button');
-    }
+    return app.translator.trans('fof-pages.admin.select_page_setting.choose_button');
+  }
+
+  protected pageResolving(value: string, page: Page | undefined): boolean {
+    const lookup = this.lookups.get(value);
 
     // No lookup yet: onupdate starts it after this draw.
-    return <LoadingIndicator size="small" display="inline" />;
+    return value !== '' && !page && (lookup === undefined || lookup === 'loading');
   }
 
   // Outside the button: a button's content is presentational, so an alert inside it is never announced.
