@@ -49,7 +49,7 @@ export default class SelectPageSettingComponent<
 
   view() {
     const value = this.value();
-    const page = value === '' ? undefined : this.loadedPage(value);
+    const page = this.loadedPage(value);
     const label = this.attrs.label;
 
     return (
@@ -76,7 +76,7 @@ export default class SelectPageSettingComponent<
 
   controlItems(value: string): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();
-    const page = value === '' ? undefined : this.loadedPage(value);
+    const page = this.loadedPage(value);
     const failed = !page && this.lookups.get(value) === 'failed';
     const describedBy = [this.attrs.help ? this.helpTextId : '', failed ? this.loadErrorId : ''].filter(Boolean).join(' ');
 
@@ -96,13 +96,15 @@ export default class SelectPageSettingComponent<
     );
 
     if (value !== '') {
+      const clearLabel = app.translator.trans('fof-pages.admin.select_page_setting.clear_button');
+
       items.add(
         'clear',
-        <Tooltip text={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}>
+        <Tooltip text={clearLabel}>
           <Button
             className="Button Button--icon"
             icon="fas fa-times"
-            aria-label={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+            aria-label={clearLabel}
             aria-describedby={this.attrs.help ? this.helpTextId : undefined}
             disabled={this.attrs.disabled}
             onclick={() => this.clear()}
