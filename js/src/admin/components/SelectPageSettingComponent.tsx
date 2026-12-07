@@ -160,7 +160,7 @@ export default class SelectPageSettingComponent<
       <Button
         className="Button Button--link"
         loading={retrying}
-        aria-describedby={this.currentPageElementId}
+        aria-describedby={retrying ? undefined : this.currentPageElementId}
         aria-disabled={retrying ? 'true' : undefined}
         aria-busy={retrying ? 'true' : undefined}
         disabled={this.attrs.disabled}

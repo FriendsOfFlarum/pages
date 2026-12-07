@@ -40,8 +40,8 @@ export default [
 If your extension works without fof/pages, list `fof/pages` in `suggest` instead of `require`, and in `extra.flarum-extension.optional-dependencies` so its JavaScript loads before yours, and register the setting only when it is enabled:
 
 ```ts
-export default [
-  ...('fof-pages' in flarum.extensions
+function extendFofPages() {
+  return 'fof-pages' in flarum.extensions
     ? [
         new Extend.Admin().setting(() => ({
           setting: 'acme-example.page_id',
@@ -49,8 +49,10 @@ export default [
           label: app.translator.trans('acme-example.admin.settings.page_label'),
         })),
       ]
-    : []),
-];
+    : [];
+}
+
+export default [...extendFofPages()];
 ```
 
 To render the field yourself, import `ext:fof/pages/admin/components/SelectPageSettingComponent` and pass `label`, `help` and `stream` (a `Stream` of the page id, read as above), and optionally `disabled` (disables the buttons), `containerClassName` (classes on the wrapper) and `className` (classes on the Choose button). To add or replace controls, extend its `controlItems()`, an `ItemList` with the keys `choose` and, while a page is chosen, `clear`.
@@ -74,7 +76,11 @@ $page = $pageId ? Page::whereVisibleTo($actor)->find($pageId) : null;
 
 If fof/pages is only suggested, check that it is enabled before using `FoF\Pages\Page`, with `isEnabled('fof-pages')` on the injected `Flarum\Extension\ExtensionManager`, or by registering the code through `(new Extend\Conditional())->whenExtensionEnabled('fof-pages', ...)`.
 
-`GET /api/pages?filter[q]=…` lists the pages whose title contains the text, ignoring case on every database: MySQL and MariaDB compare in the column's collation, which by default also ignores accents; PostgreSQL and SQLite match every Unicode case variant of each character, by the Unicode data of the PHP runtime (PHP 8.3: Unicode 15.0, 8.4: 16.0, 8.5: 17.0). On PostgreSQL and SQLite a `filter[q]` longer than 200 characters matches nothing, a NUL byte or invalid UTF-8 matches nothing on every database, and MySQL and MariaDB collations also equate composed and decomposed accents while PostgreSQL and SQLite compare the characters as stored. Which pages are listed still depends on the actor's permissions.
+`GET /api/pages?filter[q]=…` lists the pages visible to the actor whose title contains the text, ignoring case on every database:
+
+- MySQL and MariaDB compare in the column's collation, which by default also ignores accents and equates composed and decomposed characters.
+- PostgreSQL and SQLite match every Unicode simple case folding variant of each character, by the Unicode data of the PHP runtime (PHP 8.3: Unicode 15.0, 8.4: 16.0, 8.5: 17.0). They compare the characters as stored, and a `filter[q]` longer than 200 characters matches nothing.
+- A NUL byte or invalid UTF-8 matches nothing on every database.
 
 ### Links
 

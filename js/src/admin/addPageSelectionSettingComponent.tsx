@@ -2,7 +2,9 @@ import { extend } from 'flarum/common/extend';
 import FormGroup from 'flarum/common/components/FormGroup';
 import SelectPageSettingComponent, { type ISelectPageSettingComponentAttrs } from './components/SelectPageSettingComponent';
 
-type SettingFieldAttrs = Omit<ISelectPageSettingComponentAttrs, 'stream'> & { bidi: ISelectPageSettingComponentAttrs['stream'] };
+type SettingFieldAttrs = Pick<ISelectPageSettingComponentAttrs, 'label' | 'help' | 'disabled' | 'className' | 'containerClassName'> & {
+  bidi: ISelectPageSettingComponentAttrs['stream'];
+};
 
 export default function addPageSelectionSettingComponent() {
   extend(FormGroup.prototype, 'customFieldComponents', function (items) {
