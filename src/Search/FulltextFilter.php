@@ -24,8 +24,6 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class FulltextFilter extends AbstractFulltextFilter
 {
-    protected const string TITLE_COLUMN = 'pages.title';
-
     /**
      * MySQL and MariaDB compare in the tables' case-insensitive collation; SQLite and PostgreSQL
      * fold case by locale or ASCII only, so they match a pattern of every case variant instead.
@@ -69,7 +67,7 @@ class FulltextFilter extends AbstractFulltextFilter
      */
     protected function matchLike(Builder $query, string $value): void
     {
-        $query->whereLike(static::TITLE_COLUMN, '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $value).'%');
+        $query->whereLike($query->qualifyColumn('title'), '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $value).'%');
     }
 
     /**
@@ -83,7 +81,7 @@ class FulltextFilter extends AbstractFulltextFilter
             return;
         }
 
-        $query->whereRaw($query->getGrammar()->wrap(static::TITLE_COLUMN).' ~ ?', [CaseInsensitivePattern::posixRegex($value)]);
+        $query->whereRaw($query->getGrammar()->wrap($query->qualifyColumn('title')).' ~ ?', [CaseInsensitivePattern::posixRegex($value)]);
     }
 
     /**
@@ -97,7 +95,7 @@ class FulltextFilter extends AbstractFulltextFilter
             return;
         }
 
-        $query->whereRaw($query->getGrammar()->wrap(static::TITLE_COLUMN).' GLOB ?', [CaseInsensitivePattern::glob($value)]);
+        $query->whereRaw($query->getGrammar()->wrap($query->qualifyColumn('title')).' GLOB ?', [CaseInsensitivePattern::glob($value)]);
     }
 
     /**

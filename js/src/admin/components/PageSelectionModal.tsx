@@ -30,11 +30,16 @@ interface PageSearch {
 }
 
 export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalAttrs = IPageSelectionModalAttrs> extends Modal<CustomAttrs> {
+  // Core's UserListPage debounces its search by the same delay.
+  protected static readonly SEARCH_DELAY_MS = 250;
+  // The pages endpoint's default limit.
+  protected static readonly PAGE_SIZE = 20;
+
   protected query = '';
   protected searches = new Map<string, PageSearch>();
   protected shownQuery = '';
   protected loadAttempt = 0;
-  protected scheduleSearch = debounce(250, () => this.search(this.searchQuery()));
+  protected scheduleSearch = debounce(PageSelectionModal.SEARCH_DELAY_MS, () => this.search(this.searchQuery()));
   protected openedAs: ModalManagerState['modal'] = null;
   protected readonly badgesIdPrefix = generateElementId();
   protected readonly searchErrorId = generateElementId();
@@ -264,7 +269,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
         {
           filter: { q: query },
           fields: pageFieldset,
-          page: { offset: search.offset, limit: 20, total: 0 },
+          page: { offset: search.offset, limit: PageSelectionModal.PAGE_SIZE, total: 0 },
         },
         undefined,
         // The picker shows the failure; core's debug error modal would replace the modal stack.

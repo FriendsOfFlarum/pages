@@ -1,5 +1,5 @@
 /** @internal */
-export const pageFields = ['title', 'slug', 'isHidden', 'isRestricted'];
+export const pageFields: readonly string[] = ['title', 'slug', 'isHidden', 'isRestricted'];
 
 /**
  * Core types `fields` as string[], but the JSON:API server reads fields[<type>].
