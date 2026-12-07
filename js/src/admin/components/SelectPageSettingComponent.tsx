@@ -2,6 +2,7 @@ import app from 'flarum/admin/app';
 import Component, { type ComponentAttrs } from 'flarum/common/Component';
 import Button from 'flarum/common/components/Button';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import Tooltip from 'flarum/common/components/Tooltip';
 import listItems from 'flarum/common/helpers/listItems';
 import classList from 'flarum/common/utils/classList';
 import generateElementId from 'flarum/common/utils/generateElementId';
@@ -97,13 +98,16 @@ export default class SelectPageSettingComponent<
     if (value !== '') {
       items.add(
         'clear',
-        <Button
-          className="Button Button--icon SelectPageSettingComponent-clear"
-          icon="fas fa-times"
-          aria-label={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
-          disabled={this.attrs.disabled}
-          onclick={() => this.clear()}
-        />,
+        <Tooltip text={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}>
+          <Button
+            className="Button Button--icon"
+            icon="fas fa-times"
+            aria-label={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+            aria-describedby={this.attrs.help ? this.helpTextId : undefined}
+            disabled={this.attrs.disabled}
+            onclick={() => this.clear()}
+          />
+        </Tooltip>,
         90
       );
     }
@@ -117,13 +121,11 @@ export default class SelectPageSettingComponent<
     }
 
     if (page) {
-      return [
-        page.title(),
-        ' ',
-        <ul className="badges">{listItems(page.badges().toArray())}</ul>,
-        ' ',
-        <span className="helpText">{page.slug()}</span>,
-      ];
+      return (
+        <>
+          {page.title()} <ul className="badges">{listItems(page.badges().toArray())}</ul> <span className="helpText">{page.slug()}</span>
+        </>
+      );
     }
 
     if (this.pageResolving(value, page)) {
@@ -134,7 +136,7 @@ export default class SelectPageSettingComponent<
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    return app.translator.trans('fof-pages.admin.select_page_setting.choose_button');
+    return app.translator.trans('fof-pages.admin.select_page_setting.unloaded_label', { id: value });
   }
 
   protected pageResolving(value: string, page: Page | undefined): boolean {
@@ -210,7 +212,7 @@ export default class SelectPageSettingComponent<
   }
 
   protected focusControls(): void {
-    // Draw the new value first, so the button's name is the value once focus lands.
+    // Draw first, so focus lands on the updated button.
     m.redraw.sync();
 
     const controls = this.element.querySelector('.SelectPageSettingComponent-controls')!;

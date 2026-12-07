@@ -40,6 +40,7 @@ fof-pages:
       deleted_label: "(deleted page)"
       load_error: Could not load the page.
       retry_button: => fof-pages.ref.retry
+      unloaded_label: "Page {id}"
     badges:
       hidden: Draft
       restricted: Restricted
