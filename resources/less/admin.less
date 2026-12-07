@@ -60,12 +60,20 @@
   margin-inline-start: auto;
 }
 
-.SelectPageSettingComponent-current {
+// Outranks core's `.ButtonGroup > .Button { flex-shrink: 0 }`.
+.SelectPageSettingComponent-controls > .SelectPageSettingComponent-choose {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.SelectPageSettingComponent-loadError {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 5px;
-  overflow-wrap: anywhere;
 }
 
 .PageSelectionModal-list > li {
@@ -98,7 +106,7 @@
 }
 
 .PageSelectionModal-list .badges,
-.SelectPageSettingComponent-current .badges {
+.SelectPageSettingComponent-choose .badges {
   display: inline-flex;
   align-items: center;
   gap: 3px;

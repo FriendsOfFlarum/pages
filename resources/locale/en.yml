@@ -39,7 +39,6 @@ fof-pages:
       clear_button: Clear
       deleted_label: "(deleted page)"
       load_error: Could not load the page.
-      none_label: No page
       retry_button: => fof-pages.ref.retry
     badges:
       hidden: Draft

@@ -31,7 +31,7 @@ export default class SelectPageSettingComponent<
   protected lookups = new Map<string, PageLookup>();
   protected lookupAttempt = 0;
   protected readonly labelId = generateElementId();
-  protected readonly currentPageElementId = generateElementId();
+  protected readonly loadErrorId = generateElementId();
   protected readonly helpTextId = generateElementId();
 
   oninit(vnode: Mithril.Vnode<CustomAttrs, this>) {
@@ -67,31 +67,28 @@ export default class SelectPageSettingComponent<
             {this.attrs.help}
           </div>
         )}
-        <div className="SelectPageSettingComponent-current">
-          <div id={this.currentPageElementId}>{this.currentPageView(value, page)}</div>
-          {this.loadingView(value, page)}
-          {this.retryButtonView(value, page)}
-        </div>
-        <div className="Form-group Form-controls SelectPageSettingComponent-controls">{this.controlItems(value).toArray()}</div>
+        <div className="ButtonGroup SelectPageSettingComponent-controls">{this.controlItems(value).toArray()}</div>
+        {this.loadErrorView(value, page)}
       </div>
     );
   }
 
   controlItems(value: string): ItemList<Mithril.Children> {
     const items = new ItemList<Mithril.Children>();
-    // The current page is described rather than announced: focus lands on Choose after every change.
-    const describedBy = this.attrs.help ? `${this.currentPageElementId} ${this.helpTextId}` : this.currentPageElementId;
+    const page = value === '' ? undefined : this.loadedPage(value);
+    const failed = !page && this.lookups.get(value) === 'failed';
+    const describedBy = [this.attrs.help ? this.helpTextId : '', failed ? this.loadErrorId : ''].filter(Boolean).join(' ');
 
     items.add(
       'choose',
       <Button
         className={classList('Button SelectPageSettingComponent-choose', this.attrs.className)}
         icon="fas fa-file-alt"
-        aria-describedby={describedBy}
+        aria-describedby={describedBy || undefined}
         disabled={this.attrs.disabled}
         onclick={() => this.choose(value)}
       >
-        {app.translator.trans('fof-pages.admin.select_page_setting.choose_button')}
+        {this.currentPageView(value, page)}
       </Button>,
       100
     );
@@ -99,9 +96,13 @@ export default class SelectPageSettingComponent<
     if (value !== '') {
       items.add(
         'clear',
-        <Button className="Button Button--link" aria-describedby={describedBy} disabled={this.attrs.disabled} onclick={() => this.clear()}>
-          {app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
-        </Button>,
+        <Button
+          className="Button Button--icon SelectPageSettingComponent-clear"
+          icon="fas fa-times"
+          aria-label={app.translator.trans('fof-pages.admin.select_page_setting.clear_button')}
+          disabled={this.attrs.disabled}
+          onclick={() => this.clear()}
+        />,
         90
       );
     }
@@ -111,7 +112,7 @@ export default class SelectPageSettingComponent<
 
   protected currentPageView(value: string, page: Page | undefined): Mithril.Children {
     if (value === '') {
-      return app.translator.trans('fof-pages.admin.select_page_setting.none_label');
+      return app.translator.trans('fof-pages.admin.select_page_setting.choose_button');
     }
 
     if (page) {
@@ -130,37 +131,41 @@ export default class SelectPageSettingComponent<
       return app.translator.trans('fof-pages.admin.select_page_setting.deleted_label');
     }
 
-    if (lookup !== 'failed') return null;
-
-    // A new node per attempt, so a renewed failure is announced again.
-    return (
-      <span key={this.lookupAttempt} role="alert">
-        {app.translator.trans('fof-pages.admin.select_page_setting.load_error')}
-      </span>
-    );
-  }
-
-  protected loadingView(value: string, page: Page | undefined): Mithril.Children {
-    const lookup = this.lookups.get(value);
+    if (lookup === 'failed' || lookup === 'retrying') {
+      return app.translator.trans('fof-pages.admin.select_page_setting.choose_button');
+    }
 
     // No lookup yet: onupdate starts it after this draw.
-    if (value === '' || page || (lookup && lookup !== 'loading')) return null;
-
     return <LoadingIndicator size="small" display="inline" />;
   }
 
-  protected retryButtonView(value: string, page: Page | undefined): Mithril.Children {
+  // Outside the button: a button's content is presentational, so an alert inside it is never announced.
+  protected loadErrorView(value: string, page: Page | undefined): Mithril.Children {
     const lookup = this.lookups.get(value);
 
-    if ((lookup !== 'failed' && lookup !== 'retrying') || page) return null;
+    if (page || (lookup !== 'failed' && lookup !== 'retrying')) return null;
 
-    const retrying = lookup === 'retrying';
+    return (
+      <div className="SelectPageSettingComponent-loadError">
+        <span id={this.loadErrorId}>
+          {lookup === 'failed' && (
+            // A new node per attempt, so a renewed failure is announced again.
+            <span key={this.lookupAttempt} role="alert">
+              {app.translator.trans('fof-pages.admin.select_page_setting.load_error')}
+            </span>
+          )}
+        </span>
+        {this.retryButtonView(value, lookup === 'retrying')}
+      </div>
+    );
+  }
 
+  protected retryButtonView(value: string, retrying: boolean): Mithril.Children {
     return (
       <Button
         className="Button Button--link"
         loading={retrying}
-        aria-describedby={retrying ? undefined : this.currentPageElementId}
+        aria-describedby={retrying ? undefined : this.loadErrorId}
         aria-disabled={retrying ? 'true' : undefined}
         aria-busy={retrying ? 'true' : undefined}
         disabled={this.attrs.disabled}
@@ -200,7 +205,7 @@ export default class SelectPageSettingComponent<
   }
 
   protected focusControls(): void {
-    // Draw the new value first, so Choose's description reads it out once focus lands.
+    // Draw the new value first, so the button's name is the value once focus lands.
     m.redraw.sync();
 
     const controls = this.element.querySelector('.SelectPageSettingComponent-controls')!;
