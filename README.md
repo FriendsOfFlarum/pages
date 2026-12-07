@@ -78,7 +78,7 @@ If fof/pages is only suggested, check that it is enabled before using `FoF\Pages
 
 `GET /api/pages?filter[q]=…` lists the pages visible to the actor whose title contains the text, ignoring case on every database:
 
-- MySQL and MariaDB compare in the column's collation, which by default also ignores accents and equates composed and decomposed characters.
+- MySQL and MariaDB compare in the column's collation, which by default also ignores accents and equates composed and decomposed accents.
 - PostgreSQL and SQLite match every Unicode simple case folding variant of each character, following the Unicode version of the PHP runtime. They compare the characters as stored, and a `filter[q]` longer than 200 characters matches nothing.
 - A NUL byte or invalid UTF-8 matches nothing on every database.
 
