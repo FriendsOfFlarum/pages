@@ -30,20 +30,12 @@ class SearchPagesTest extends TestCase
 
         $this->extension('fof-pages');
 
-        $titles = [
-            1 => 'House rules',
-            2 => 'About us',
-            3 => 'Collège',
-        ];
-
         $this->prepareDatabase([
             User::class => [$this->normalUser()],
             Page::class => [
-                ...array_map(
-                    fn (int $id, string $title) => ['id' => $id, 'title' => $title, 'slug' => "page-$id", 'content' => '<t>Page</t>', 'is_hidden' => false],
-                    array_keys($titles),
-                    $titles
-                ),
+                ['id' => 1, 'title' => 'House rules', 'slug' => 'page-1', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 2, 'title' => 'About us', 'slug' => 'page-2', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 3, 'title' => 'Collège', 'slug' => 'page-3', 'content' => '<t>Page</t>', 'is_hidden' => false],
                 ['id' => 101, 'title' => 'Rules archive', 'slug' => 'rules-archive', 'content' => '<t>Archive</t>', 'is_hidden' => true],
                 ['id' => 102, 'title' => 'Moderator rules', 'slug' => 'moderator-rules', 'content' => '<t>Moderators</t>', 'is_hidden' => false, 'is_restricted' => true],
             ],
@@ -64,6 +56,9 @@ class SearchPagesTest extends TestCase
      * Hidden pages need `fof-pages.viewHidden` and restricted pages `fof-pages.viewRestricted`, which
      * only the admin has here.
      *
+     * Non-ASCII queries keep the title's case: whether the database folds non-ASCII case depends on the
+     * driver, as in core's own search.
+     *
      * @return array<string, array{authenticatedAs: int|null, query: string, expectedIds: list<int>}>
      */
     public static function visibilityProvider(): array
@@ -74,9 +69,10 @@ class SearchPagesTest extends TestCase
             'guest does not find a hidden page'                => ['authenticatedAs' => null, 'query' => 'ules', 'expectedIds' => [1]],
             'admin matches ascii in any case'                  => ['authenticatedAs' => 1, 'query' => 'HOUSE', 'expectedIds' => [1]],
             'guest matches ascii in any case'                  => ['authenticatedAs' => null, 'query' => 'house', 'expectedIds' => [1]],
-            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [...range(1, 3), 101, 102]],
-            'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => range(1, 3)],
-            'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => range(1, 3)],
+            'empty query lists every page to the admin'        => ['authenticatedAs' => 1, 'query' => '', 'expectedIds' => [1, 2, 3, 101, 102]],
+            'empty query lists only visible pages to a member' => ['authenticatedAs' => 2, 'query' => '', 'expectedIds' => [1, 2, 3]],
+            'empty query lists only visible pages to a guest'  => ['authenticatedAs' => null, 'query' => '', 'expectedIds' => [1, 2, 3]],
+            'admin finds a non-ascii title in the same case'   => ['authenticatedAs' => 1, 'query' => 'lège', 'expectedIds' => [3]],
         ];
     }
 
@@ -105,28 +101,6 @@ class SearchPagesTest extends TestCase
             'member allowed to view restricted' => ['authenticatedAs' => 2, 'permissions' => ['fof-pages.viewRestricted'], 'expectedIds' => [1, 102]],
             'member'                            => ['authenticatedAs' => 2, 'permissions' => [], 'expectedIds' => [1]],
             'guest'                             => ['authenticatedAs' => null, 'permissions' => [], 'expectedIds' => [1]],
-        ];
-    }
-
-    /**
-     * @param list<int> $expectedIds
-     */
-    #[Test]
-    #[DataProvider('caseQueryProvider')]
-    public function it_matches_the_query_ignoring_ascii_case(string $query, array $expectedIds): void
-    {
-        $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages(1, $query)));
-    }
-
-    /**
-     * @return array<string, array{query: string, expectedIds: list<int>}>
-     */
-    public static function caseQueryProvider(): array
-    {
-        return [
-            'uppercase query matches mixed case'                 => ['query' => 'RULES', 'expectedIds' => [1, 101, 102]],
-            'lowercase query matches mixed case'                 => ['query' => 'about', 'expectedIds' => [2]],
-            'non-ascii query matches the title in the same case' => ['query' => 'lège', 'expectedIds' => [3]],
         ];
     }
 
