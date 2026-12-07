@@ -6,13 +6,14 @@
   // access to `m`, `dayjs` and `$` in the global namespace.
   "include": ["src/**/*", "../vendor/*/*/js/dist-typings/@types/**/*", "@types/**/*"],
   "compilerOptions": {
-    // Only load the type packages the code imports. Others, such as the
-    // @types/node webpack brings along, use syntax TypeScript 4.9 can't read.
-    "types": [],
     // This will output typings to `dist-typings`
     "declarationDir": "./dist-typings",
     "baseUrl": ".",
     "paths": {
+      "dayjs": ["./node_modules/flarum-tsconfig/node_modules/dayjs", "./node_modules/dayjs"],
+      "dayjs/*": ["./node_modules/flarum-tsconfig/node_modules/dayjs/*", "./node_modules/dayjs/*"],
+      "mithril": ["./node_modules/flarum-tsconfig/node_modules/@types/mithril", "./node_modules/@types/mithril"],
+      "mithril/*": ["./node_modules/flarum-tsconfig/node_modules/@types/mithril/*", "./node_modules/@types/mithril/*"],
       "flarum/*": ["../vendor/flarum/core/js/dist-typings/*"]
     }
   }
