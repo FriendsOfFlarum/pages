@@ -154,16 +154,20 @@ export default class SelectPageSettingComponent<
 
     return (
       <div className="SelectPageSettingComponent-loadError">
-        <span id={this.loadErrorId}>
-          {lookup === 'failed' && (
-            // A new node per attempt, so a renewed failure is announced again.
-            <span key={this.lookupAttempt} role="alert">
-              {app.translator.trans('fof-pages.admin.select_page_setting.load_error')}
-            </span>
-          )}
-        </span>
+        <span id={this.loadErrorId}>{this.loadErrorMessage(lookup)}</span>
         {this.retryButtonView(value, lookup === 'retrying')}
       </div>
+    );
+  }
+
+  protected loadErrorMessage(lookup: PageLookup): Mithril.Children {
+    if (lookup !== 'failed') return null;
+
+    // A new node per attempt, so a renewed failure is announced again.
+    return (
+      <span key={this.lookupAttempt} role="alert">
+        {app.translator.trans('fof-pages.admin.select_page_setting.load_error')}
+      </span>
     );
   }
 
