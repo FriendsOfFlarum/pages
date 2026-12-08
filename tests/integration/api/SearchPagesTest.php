@@ -104,6 +104,41 @@ class SearchPagesTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<int> $expectedIds
+     */
+    #[Test]
+    #[DataProvider('wildcardProvider')]
+    public function it_matches_like_wildcards_in_the_query_literally(string $query, array $expectedIds): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 201, 'title' => '100% off', 'slug' => 'page-201', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 202, 'title' => '100 hot offers', 'slug' => 'page-202', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 203, 'title' => 'a_b notes', 'slug' => 'page-203', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 204, 'title' => 'axb notes', 'slug' => 'page-204', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 205, 'title' => 'c\\d path', 'slug' => 'page-205', 'content' => '<t>Page</t>', 'is_hidden' => false],
+                ['id' => 206, 'title' => 'cd path', 'slug' => 'page-206', 'content' => '<t>Page</t>', 'is_hidden' => false],
+            ],
+        ]);
+
+        $this->assertEqualsCanonicalizing($expectedIds, array_merge(...$this->searchPages(1, $query)));
+    }
+
+    /**
+     * Each query has a decoy title that only matches when the character acts as a wildcard or an escape.
+     *
+     * @return array<string, array{query: string, expectedIds: list<int>}>
+     */
+    public static function wildcardProvider(): array
+    {
+        return [
+            'percent sign' => ['query' => '0% o', 'expectedIds' => [201]],
+            'underscore'   => ['query' => 'a_b', 'expectedIds' => [203]],
+            'backslash'    => ['query' => 'c\\d', 'expectedIds' => [205]],
+        ];
+    }
+
     #[Test]
     public function following_next_links_without_total_lists_every_match_once(): void
     {

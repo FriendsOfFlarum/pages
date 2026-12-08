@@ -25,7 +25,17 @@ class FulltextFilter extends AbstractFulltextFilter
     public function search(SearchState $state, string $value): void
     {
         $query = $state->getQuery();
+        $column = $query->qualifyColumn('title');
+        $pattern = '%'.addcslashes($value, '\\%_').'%';
 
-        $query->whereLike($query->qualifyColumn('title'), "%$value%");
+        // SQLite has no default LIKE escape character. Core names one itself from the release that
+        // has flarum/framework#5695; drop this branch once that release is the minimum.
+        if ($query->getConnection()->getDriverName() === 'sqlite' && ! class_exists('Flarum\\Database\\SQLite\\SQLiteGrammar')) {
+            $query->whereRaw($query->getGrammar()->wrap($column).' like ? escape char(92)', [$pattern]);
+
+            return;
+        }
+
+        $query->whereLike($column, $pattern);
     }
 }
