@@ -6,15 +6,17 @@ export default class EditPageModal extends FormModal<import("flarum/common/compo
     constructor();
     oninit(vnode: any): void;
     page: any;
-    pageTitle: any;
-    slug: any;
-    pageContent: any;
-    isHidden: any;
-    isRestricted: any;
-    isHtml: any;
+    pageTitle: Stream<any> | undefined;
+    slug: Stream<any> | undefined;
+    pageContent: Stream<any> | undefined;
+    isHidden: Stream<any> | undefined;
+    isRestricted: Stream<any> | undefined;
+    isHtml: Stream<any> | undefined;
+    title(): any;
     content(): JSX.Element;
     onsubmit(e: any): void;
     hideAndRefresh(): void;
     delete(): void;
 }
 import FormModal from 'flarum/common/components/FormModal';
+import Stream from 'flarum/common/utils/Stream';

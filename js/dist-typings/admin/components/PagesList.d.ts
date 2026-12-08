@@ -2,7 +2,7 @@
  * The `PagesList` component displays a list of Pages.
  *
  */
-export default class PagesList extends Component<any, undefined> {
+export default class PagesList extends Component<import("flarum/common/Component").ComponentAttrs, undefined> {
     constructor();
     oninit(vnode: any): void;
     /**
@@ -29,7 +29,7 @@ export default class PagesList extends Component<any, undefined> {
      * @type {Integer}
      */
     loadLimit: Integer;
-    view(): any;
+    view(): import("mithril").Vnode<{}, {}>;
     /**
      * @public
      */

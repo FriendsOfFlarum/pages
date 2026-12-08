@@ -18,17 +18,17 @@ export default class PagePage extends Page<import("flarum/common/components/Page
     /**
      * Get the hero of current page.
      */
-    hero(): Mithril.Vnode;
+    hero(): import("mithril").Vnode<{}, {}>;
     /**
      * Get the content of page.
      */
-    content(): any;
+    content(): import("mithril").Vnode<any, any>;
     /**
      * Get current page id from route.
      *
      * @return string
      */
-    id(): any;
+    id(): string;
     /**
      * Load page from the store, or make a request
      * if we don't have it yet. Then initialize the page.

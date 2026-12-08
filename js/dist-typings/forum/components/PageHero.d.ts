@@ -5,8 +5,9 @@
  *
  * - `page`
  */
-export default class PageHero extends Hero<any> {
+export default class PageHero extends Hero<import("flarum/forum/components/Hero").IHeroAttrs> {
     constructor();
+    bodyItems(): ItemList<any>;
     /**
      * Build an item list for the contents of the page hero.
      *
