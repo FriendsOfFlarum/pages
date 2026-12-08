@@ -126,8 +126,6 @@ class SearchPagesTest extends TestCase
     }
 
     /**
-     * Each query has a decoy title that only matches when the character acts as a wildcard or an escape.
-     *
      * @return array<string, array{query: string, expectedIds: list<int>}>
      */
     public static function wildcardProvider(): array
