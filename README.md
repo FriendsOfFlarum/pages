@@ -20,6 +20,25 @@ composer require fof/pages
 composer update fof/pages
 ```
 
+### For developers
+
+Other extensions can add an admin setting that lets the admin pick a page. The setting stores the page's id.
+
+```ts
+import app from 'flarum/admin/app';
+import Extend from 'flarum/common/extenders';
+
+export default [
+  new Extend.Admin().setting(() => ({
+    setting: 'acme-example.page_id',
+    type: 'fof-pages.select-page',
+    label: app.translator.trans('acme-example.admin.settings.page_label'),
+  })),
+];
+```
+
+The field and the picker can also be used directly: `ext:fof/pages/admin/components/SelectPageSettingComponent` and `ext:fof/pages/admin/components/PageSelectionModal`.
+
 ### Links
 
 - [Packagist](https://packagist.org/packages/fof/pages)

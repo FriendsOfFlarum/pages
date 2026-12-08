@@ -41,5 +41,6 @@ return [
     new Extend\ApiResource(Api\Resource\PageResource::class),
 
     (new Extend\SearchDriver(\Flarum\Search\Database\DatabaseSearchDriver::class))
-        ->addSearcher(Page::class, Search\PageSearcher::class),
+        ->addSearcher(Page::class, Search\PageSearcher::class)
+        ->setFulltext(Search\PageSearcher::class, Search\FulltextFilter::class),
 ];

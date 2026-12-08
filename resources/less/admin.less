@@ -59,3 +59,72 @@
 .Button--PageList-next {
   margin-inline-start: auto;
 }
+
+// Core pins ButtonGroup buttons with flex-shrink: 0; this one has to shrink and wrap.
+.SelectPageSettingComponent-controls > .Button.SelectPageSettingComponent-choose {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.SelectPageSettingComponent-loadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.PageSelectionModal-list > li {
+  display: flex;
+  align-items: center;
+
+  > button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .badges {
+    padding-inline-end: 15px;
+  }
+
+  // The badges sit beside the button, so the row takes the button's highlight.
+  // Separate rules: a browser without :has() drops the whole selector list.
+  &:has(> button:hover) {
+    background: var(--control-bg);
+  }
+
+  &.active {
+    background: var(--control-bg);
+  }
+}
+
+.PageSelectionModal-list .Button-helperText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.PageSelectionModal-list .badges,
+.SelectPageSettingComponent-choose .badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  vertical-align: middle;
+
+  &:empty {
+    display: none;
+  }
+
+  .Badge {
+    .Badge--size(18px);
+  }
+}
+
+// AdminNav.less sets every .Dropdown-menu to height: 70vh on phones.
+@media @phone {
+  .PageSelectionModal .PageSelectionModal-list {
+    height: auto;
+  }
+}

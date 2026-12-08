@@ -18,6 +18,15 @@ fof-pages:
       title_placeholder: => fof-pages.ref.title
       url_label: => fof-pages.ref.url
       url_placeholder: => fof-pages.ref.url
+    page_selection_modal:
+      empty_text: No pages found.
+      load_more_button: => core.ref.load_more
+      results_text: "{count, plural, one {# page loaded} other {# pages loaded}}"
+      retry_button: => fof-pages.ref.retry
+      search_error: Could not load pages.
+      search_label: Search pages by title
+      search_placeholder: Search by title
+      title: Choose a page
     pages:
       create_button: => fof-pages.ref.create_page
     pages_list:
@@ -25,6 +34,13 @@ fof-pages:
       title: => fof-pages.ref.title
     permissions:
       restricted: View restricted pages
+    select_page_setting:
+      choose_button: Choose page
+      clear_button: Clear
+      deleted_label: "(deleted page)"
+      load_error: Could not load the page.
+      retry_button: => fof-pages.ref.retry
+      unloaded_label: "Page {id}"
     badges:
       hidden: Draft
       restricted: Restricted
@@ -33,6 +49,7 @@ fof-pages:
     content: Content
     create_page: Create page
     pages: Pages
+    retry: Retry
     slug: Slug
     title: Title
     url: URL
