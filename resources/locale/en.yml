@@ -45,6 +45,9 @@ fof-pages:
       hidden: Draft
       restricted: Restricted
 
+  api:
+    search_too_long_message: The search is too long.
+
   ref:
     content: Content
     create_page: Create page

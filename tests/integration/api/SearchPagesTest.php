@@ -138,6 +138,38 @@ class SearchPagesTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('titleLengthQueryProvider')]
+    public function it_accepts_a_query_as_long_as_a_title(string $query): void
+    {
+        $this->assertSame([[]], $this->searchPages(1, $query));
+    }
+
+    /**
+     * @return array<string, array{query: string}>
+     */
+    public static function titleLengthQueryProvider(): array
+    {
+        return [
+            '200 ascii characters'                => ['query' => str_repeat('x', 200)],
+            '200 two-byte characters (400 bytes)' => ['query' => str_repeat('é', 200)],
+            '200 percent signs'                   => ['query' => str_repeat('%', 200)],
+            '200 backslashes'                     => ['query' => str_repeat('\\', 200)],
+        ];
+    }
+
+    #[Test]
+    public function it_rejects_a_query_longer_than_a_title(): void
+    {
+        $response = $this->send(
+            $this->request('GET', '/api/pages', ['authenticatedAs' => 1])->withQueryParams(['filter' => ['q' => str_repeat('x', 201)]])
+        );
+        $body = json_decode((string) $response->getBody(), true);
+
+        $this->assertEquals(422, $response->getStatusCode(), (string) $response->getBody());
+        $this->assertEquals('validation_error', $body['errors'][0]['code']);
+    }
+
+    #[Test]
     public function following_next_links_without_total_lists_every_match_once(): void
     {
         $this->app();
