@@ -32,11 +32,19 @@ class Page
 
     public function __invoke(Document $document, ServerRequestInterface $request): void
     {
-        $queryParams = $request->getQueryParams();
+        $id = Arr::get($request->getQueryParams(), 'id');
 
-        $id = Arr::get($queryParams, 'id') ?? $this->settings->get('pages_home');
+        if ($id === null) {
+            $homeId = (string) $this->settings->get('pages_home');
+            $apiDocument = $homeId === '' ? null : $this->getApiDocument($request, $homeId);
 
-        $apiDocument = $this->getApiDocument($request, $id);
+            // Without a home page the actor can see, the forum home is left to the frontend instead of becoming a 404.
+            if (!$apiDocument) {
+                return;
+            }
+        } else {
+            $apiDocument = $this->getApiDocument($request, $id) ?? throw new RouteNotFoundException();
+        }
 
         $document->title = $apiDocument->data->attributes->title;
 
@@ -45,12 +53,12 @@ class Page
         $document->payload['apiDocument'] = $apiDocument;
     }
 
-    private function getApiDocument(ServerRequestInterface $request, int|string|null $id): object
+    private function getApiDocument(ServerRequestInterface $request, string $id): ?object
     {
         $response = $this->api->withParentRequest($request)->get('/pages/'.$id);
 
         if ($response->getStatusCode() === 404) {
-            throw new RouteNotFoundException();
+            return null;
         }
 
         return json_decode($response->getBody());

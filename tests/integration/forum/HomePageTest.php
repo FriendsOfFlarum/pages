@@ -11,7 +11,10 @@
 
 namespace FoF\Pages\Tests\integration\forum;
 
+use Flarum\Group\Group;
+use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
+use Flarum\User\User;
 use FoF\Pages\Page;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -19,6 +22,8 @@ use Psr\Http\Message\ResponseInterface;
 
 class HomePageTest extends TestCase
 {
+    use RetrievesAuthorizedUsers;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -68,6 +73,66 @@ class HomePageTest extends TestCase
         $response = $this->send($this->request('GET', '/pages/home'));
 
         $this->assertEquals('About - Test Forum', $this->title($response));
+    }
+
+    /**
+     * The forum home must not become an error page: the frontend still boots and handles these.
+     *
+     * @return array<string, array{0: string|null}>
+     */
+    public static function unavailableHomePages(): array
+    {
+        return [
+            'not set'          => [null],
+            'empty'            => [''],
+            'deleted'          => ['99'],
+            'hidden to guests' => ['3'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unavailableHomePages')]
+    public function unavailable_home_page_leaves_the_forum_home_to_the_frontend(?string $pagesHome): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 3, 'title' => 'Members', 'slug' => 'members', 'content' => '<t>Members only</t>', 'is_restricted' => true],
+            ],
+        ]);
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', $pagesHome);
+
+        foreach (['/', '/pages/home'] as $path) {
+            $response = $this->send($this->request('GET', $path));
+
+            $this->assertEquals(200, $response->getStatusCode(), $path);
+            $this->assertEquals('Test Forum', $this->title($response), $path);
+            $this->assertNull($this->preloadedResource($response), $path);
+        }
+    }
+
+    #[Test]
+    public function restricted_home_page_is_rendered_for_members_who_may_see_it(): void
+    {
+        $this->prepareDatabase([
+            User::class => [
+                $this->normalUser(),
+            ],
+            Page::class => [
+                ['id' => 3, 'title' => 'Members', 'slug' => 'members', 'content' => '<t>Members only</t>', 'is_restricted' => true],
+            ],
+            'group_permission' => [
+                ['group_id' => Group::MEMBER_ID, 'permission' => 'fof-pages.viewRestricted'],
+            ],
+        ]);
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', '3');
+
+        $response = $this->send($this->request('GET', '/', ['authenticatedAs' => 2]));
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertStringContainsString('Members only', $this->noJsContent($response));
+        $this->assertEquals(['type' => 'pages', 'id' => '3'], $this->preloadedResource($response));
     }
 
     #[Test]
