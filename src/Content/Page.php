@@ -32,7 +32,8 @@ class Page
 
     public function __invoke(Document $document, ServerRequestInterface $request): void
     {
-        $id = Arr::get($request->getQueryParams(), 'id');
+        // Route parameters only: a query string `?id=` must not pick the page shown on the home route.
+        $id = Arr::get($request->getAttribute('routeParameters', []), 'id');
 
         if ($id === null) {
             $homeId = (string) $this->settings->get('pages_home');

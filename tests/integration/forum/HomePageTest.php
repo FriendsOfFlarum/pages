@@ -75,6 +75,20 @@ class HomePageTest extends TestCase
         $this->assertEquals('About - Test Forum', $this->title($response));
     }
 
+    #[Test]
+    public function home_page_ignores_an_id_in_the_query_string(): void
+    {
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', '1');
+
+        foreach ([['/', '2'], ['/pages/home', '2'], ['/', '99']] as [$path, $id]) {
+            $response = $this->send($this->request('GET', $path)->withQueryParams(['id' => $id]));
+
+            $this->assertEquals(200, $response->getStatusCode(), "$path?id=$id");
+            $this->assertEquals(['type' => 'pages', 'id' => '1'], $this->preloadedResource($response), "$path?id=$id");
+        }
+    }
+
     /**
      * The forum home must not become an error page: the frontend still boots and handles these.
      *
