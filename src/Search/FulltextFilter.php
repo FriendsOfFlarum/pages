@@ -16,7 +16,6 @@ use Flarum\Locale\TranslatorInterface;
 use Flarum\Search\AbstractFulltextFilter;
 use Flarum\Search\Database\DatabaseSearchState;
 use Flarum\Search\SearchState;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * @extends AbstractFulltextFilter<DatabaseSearchState>
@@ -29,7 +28,7 @@ class FulltextFilter extends AbstractFulltextFilter
     protected const int MAX_LENGTH = 200;
 
     public function __construct(
-        protected TranslatorInterface $translator,
+        protected TranslatorInterface $translator
     ) {
     }
 
@@ -45,26 +44,11 @@ class FulltextFilter extends AbstractFulltextFilter
         $column = $query->qualifyColumn('title');
         $pattern = '%'.addcslashes($value, '\\%_').'%';
 
-        // Remove once the core release with flarum/framework#5695 is the minimum.
+        // SQLite has no default LIKE escape character. Remove once the core release with flarum/framework#5695 is the minimum.
         if ($query->getConnection()->getDriverName() === 'sqlite' && !class_exists('Flarum\\Database\\SQLite\\SQLiteGrammar')) {
-            $this->sqliteLike($query, $column, $pattern);
-
-            return;
+            $query->whereRaw($query->getGrammar()->wrap($column).' like ? escape char(92)', [$pattern]);
+        } else {
+            $query->whereLike($column, $pattern);
         }
-
-        $this->like($query, $column, $pattern);
-    }
-
-    protected function like(Builder $query, string $column, string $pattern): void
-    {
-        $query->whereLike($column, $pattern);
-    }
-
-    /**
-     * SQLite has no default LIKE escape character.
-     */
-    protected function sqliteLike(Builder $query, string $column, string $pattern): void
-    {
-        $query->whereRaw($query->getGrammar()->wrap($column).' like ? escape char(92)', [$pattern]);
     }
 }
