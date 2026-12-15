@@ -132,9 +132,17 @@ class HomePageTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function pagePaths(): array
+    {
+        return [...self::homePaths(), 'page route' => ['/p/1']];
+    }
+
     #[Test]
-    #[DataProvider('homePaths')]
-    public function home_page_api_failure_is_not_rendered_as_the_page(string $path): void
+    #[DataProvider('pagePaths')]
+    public function page_api_failure_is_not_rendered_as_the_page(string $path): void
     {
         $this->extend(
             (new Extend\ApiResource(PageResource::class))
