@@ -215,6 +215,39 @@ class HomePageTest extends TestCase
         $this->assertEquals(['type' => 'pages', 'id' => '3'], $this->preloadedResource($response));
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function noscriptPages(): array
+    {
+        return [
+            'noscript tags'             => ['<p>Before</p><noscript><img src="/pixel.gif"></noscript><p>After</p>'],
+            'uppercase with attributes' => ['<p>Before</p><NOSCRIPT class="pixel"><img src="/pixel.gif"></NOSCRIPT ><p>After</p>'],
+            'tag split by another tag'  => ['<p>Before</p><img src="/pixel.gif"></nos<noscript>cript><p>After</p>'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('noscriptPages')]
+    public function html_page_stays_inside_the_no_js_content(string $html): void
+    {
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 3, 'title' => 'Landing', 'slug' => 'landing', 'content' => '<t>'.htmlspecialchars($html).'</t>', 'is_html' => true],
+            ],
+        ]);
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', '3');
+
+        foreach (['/', '/pages/home', '/p/3'] as $path) {
+            $content = $this->noJsContent($this->send($this->request('GET', $path)));
+
+            $this->assertStringContainsString('Before', $content, $path);
+            $this->assertStringContainsString('<img src="/pixel.gif">', $content, $path);
+            $this->assertStringContainsString('After', $content, $path);
+        }
+    }
+
     #[Test]
     public function page_route_is_unchanged(): void
     {
@@ -245,7 +278,8 @@ class HomePageTest extends TestCase
 
     protected function noJsContent(ResponseInterface $response): string
     {
-        preg_match('~<noscript id="flarum-content">(.*?)</noscript>~s', (string) $response->getBody(), $matches);
+        // Ends where a browser with scripting enabled ends the element.
+        preg_match('~<noscript id="flarum-content">(.*?)</noscript[\s/>]~is', (string) $response->getBody(), $matches);
 
         return $matches[1];
     }
