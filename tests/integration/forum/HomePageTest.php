@@ -136,6 +136,46 @@ class HomePageTest extends TestCase
     /**
      * @return array<string, array{0: string}>
      */
+    public static function homePagesWithASlugNamesake(): array
+    {
+        return [
+            'deleted'          => ['99'],
+            'hidden to guests' => ['3'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('homePagesWithASlugNamesake')]
+    public function page_with_the_home_page_id_as_slug_is_not_looked_up(string $pagesHome): void
+    {
+        $this->extend(
+            (new Extend\ApiResource(PageResource::class))
+                ->fields(fn () => [
+                    Schema\Str::make('broken')->get(fn () => throw new RuntimeException('Page include failed')),
+                ])
+        );
+        $this->prepareDatabase([
+            Page::class => [
+                ['id' => 3, 'title' => 'Members', 'slug' => 'members', 'content' => '<t>Members only</t>', 'is_restricted' => true],
+                ['id' => 4, 'title' => 'Three', 'slug' => '3', 'content' => '<t>Slug three</t>'],
+                ['id' => 5, 'title' => 'Ninety-nine', 'slug' => '99', 'content' => '<t>Slug ninety-nine</t>'],
+            ],
+        ]);
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', $pagesHome);
+
+        foreach (['/', '/pages/home'] as $path) {
+            $response = $this->send($this->request('GET', $path));
+
+            $this->assertEquals(200, $response->getStatusCode(), $path);
+            $this->assertEquals('Test Forum', $this->title($response), $path);
+            $this->assertNull($this->preloadedResource($response), $path);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
     public static function pagePaths(): array
     {
         return [...self::homePaths(), 'page route' => ['/p/1']];

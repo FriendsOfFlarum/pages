@@ -13,8 +13,10 @@ namespace FoF\Pages\Content;
 
 use Flarum\Api\Client;
 use Flarum\Frontend\Document;
+use Flarum\Http\RequestUtil;
 use Flarum\Http\UrlGenerator;
 use Flarum\Settings\SettingsRepositoryInterface;
+use FoF\Pages\PageRepository;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
@@ -27,7 +29,8 @@ class Page
         protected Client $api,
         protected UrlGenerator $url,
         protected SettingsRepositoryInterface $settings,
-        protected Factory $view
+        protected Factory $view,
+        protected PageRepository $pages
     ) {
     }
 
@@ -62,14 +65,16 @@ class Page
             return null;
         }
 
-        try {
-            $apiDocument = $this->getApiDocument($request, $homeId);
-        } catch (ModelNotFoundException) {
+        // Without a visible page of that id, the API lookup would fall back to a page whose slug is the id.
+        if (!$this->pages->query()->whereVisibleTo(RequestUtil::getActor($request))->whereKey($homeId)->exists()) {
             return null;
         }
 
-        // Without a visible page of that id, the lookup falls back to a page whose slug is the id.
-        return $apiDocument->data->id === $homeId ? $apiDocument : null;
+        try {
+            return $this->getApiDocument($request, $homeId);
+        } catch (ModelNotFoundException) {
+            return null;
+        }
     }
 
     private function getApiDocument(ServerRequestInterface $request, string $id): object
