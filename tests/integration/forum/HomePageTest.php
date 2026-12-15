@@ -11,14 +11,18 @@
 
 namespace FoF\Pages\Tests\integration\forum;
 
+use Flarum\Api\Schema;
+use Flarum\Extend;
 use Flarum\Group\Group;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
+use FoF\Pages\Api\Resource\PageResource;
 use FoF\Pages\Page;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 
 class HomePageTest extends TestCase
 {
@@ -123,6 +127,24 @@ class HomePageTest extends TestCase
             $this->assertEquals('Test Forum', $this->title($response), $path);
             $this->assertNull($this->preloadedResource($response), $path);
         }
+    }
+
+    #[Test]
+    #[DataProvider('homePaths')]
+    public function home_page_api_failure_is_not_rendered_as_the_page(string $path): void
+    {
+        $this->extend(
+            (new Extend\ApiResource(PageResource::class))
+                ->fields(fn () => [
+                    Schema\Str::make('broken')->get(fn () => throw new RuntimeException('Page include failed')),
+                ])
+        );
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', '1');
+
+        $response = $this->send($this->request('GET', $path));
+
+        $this->assertEquals(500, $response->getStatusCode());
     }
 
     #[Test]

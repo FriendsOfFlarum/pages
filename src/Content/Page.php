@@ -13,10 +13,10 @@ namespace FoF\Pages\Content;
 
 use Flarum\Api\Client;
 use Flarum\Frontend\Document;
-use Flarum\Http\Exception\RouteNotFoundException;
 use Flarum\Http\UrlGenerator;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\View\Factory;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -36,15 +36,14 @@ class Page
         $id = Arr::get($request->getAttribute('routeParameters', []), 'id');
 
         if ($id === null) {
-            $homeId = (string) $this->settings->get('pages_home');
-            $apiDocument = $homeId === '' ? null : $this->getApiDocument($request, $homeId);
+            $apiDocument = $this->getHomeApiDocument($request);
 
             // Without a home page the actor can see, the forum home is left to the frontend instead of becoming a 404.
             if (!$apiDocument) {
                 return;
             }
         } else {
-            $apiDocument = $this->getApiDocument($request, $id) ?? throw new RouteNotFoundException();
+            $apiDocument = $this->getApiDocument($request, $id);
         }
 
         $document->title = $apiDocument->data->attributes->title;
@@ -54,14 +53,27 @@ class Page
         $document->payload['apiDocument'] = $apiDocument;
     }
 
-    private function getApiDocument(ServerRequestInterface $request, string $id): ?object
+    private function getHomeApiDocument(ServerRequestInterface $request): ?object
     {
-        $response = $this->api->withParentRequest($request)->get('/pages/'.$id);
+        $homeId = (string) $this->settings->get('pages_home');
 
-        if ($response->getStatusCode() === 404) {
+        if ($homeId === '') {
             return null;
         }
 
-        return json_decode($response->getBody());
+        try {
+            return $this->getApiDocument($request, $homeId);
+        } catch (ModelNotFoundException) {
+            return null;
+        }
+    }
+
+    private function getApiDocument(ServerRequestInterface $request, string $id): object
+    {
+        // Core 2.0 builds the client pipe once, in the mode of its first use: the forum document, fetched without
+        // error handling. Asking for that mode here makes failures throw on every core version.
+        return json_decode(
+            $this->api->withoutErrorHandling()->withParentRequest($request)->get('/pages/'.$id)->getBody()
+        );
     }
 }
