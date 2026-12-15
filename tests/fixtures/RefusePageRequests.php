@@ -17,9 +17,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/**
- * Answers API page requests with an error document instead of throwing.
- */
 class RefusePageRequests implements MiddlewareInterface
 {
     public static int $status = 403;

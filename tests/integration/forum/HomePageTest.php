@@ -95,8 +95,6 @@ class HomePageTest extends TestCase
     }
 
     /**
-     * The forum home stays a 200 with the forum title and no preloaded page, instead of a 404.
-     *
      * @return array<string, array{0: string|null}>
      */
     public static function unavailableHomePages(): array
