@@ -261,6 +261,10 @@ class HomePageTest extends TestCase
         return [
             'noscript tags'             => ['<p>Before</p><noscript><img src="/pixel.gif"></noscript><p>After</p>'],
             'uppercase with attributes' => ['<p>Before</p><NOSCRIPT class="pixel"><img src="/pixel.gif"></NOSCRIPT ><p>After</p>'],
+            'tab before the bracket'    => ["<p>Before</p><noscript><img src=\"/pixel.gif\"></noscript\t><p>After</p>"],
+            'self-closing end tag'      => ['<p>Before</p><noscript><img src="/pixel.gif"></noscript/><p>After</p>'],
+            'end tag in a comment'      => ['<p>Before</p><img src="/pixel.gif"><!-- </noscript> --><p>After</p>'],
+            'end tag at the very end'   => ['<p>Before</p><img src="/pixel.gif"><p>After</p></noscript'],
             'tag split by another tag'  => ['<p>Before</p><img src="/pixel.gif"></nos<noscript>cript><p>After</p>'],
         ];
     }
@@ -278,11 +282,14 @@ class HomePageTest extends TestCase
         $this->setting('pages_home', '3');
 
         foreach (['/', '/pages/home', '/p/3'] as $path) {
-            $content = $this->noJsContent($this->send($this->request('GET', $path)));
+            $response = $this->send($this->request('GET', $path));
+            $content = $this->noJsContent($response);
 
             $this->assertStringContainsString('Before', $content, $path);
             $this->assertStringContainsString('<img src="/pixel.gif">', $content, $path);
             $this->assertStringContainsString('After', $content, $path);
+            // The only end tag from there on must be core's own.
+            $this->assertSame(1, preg_match_all('~</noscript[\s/>]~i', strstr((string) $response->getBody(), '<noscript id="flarum-content">')), $path);
         }
     }
 
