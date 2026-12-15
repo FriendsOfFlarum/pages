@@ -23,6 +23,8 @@ export interface IPageSelectionModalAttrs extends IInternalModalAttrs {
 const SEARCH_DELAY_MS = 250;
 // The pages endpoint's default limit.
 const PAGE_SIZE = 20;
+// A page title's maximum length; the API rejects a longer search.
+const SEARCH_MAX_LENGTH = 200;
 
 interface PageSearch {
   pages: Page[];
@@ -82,7 +84,7 @@ export default class PageSelectionModal<CustomAttrs extends IPageSelectionModalA
           placeholder={app.translator.trans('fof-pages.admin.page_selection_modal.search_placeholder', {}, true)}
           value={this.query}
           loading={pending}
-          inputAttrs={{ className: 'PageSelectionModal-search' }}
+          inputAttrs={{ className: 'PageSelectionModal-search', maxlength: SEARCH_MAX_LENGTH }}
           onchange={(query: string) => {
             this.query = query;
             this.scheduleSearch();

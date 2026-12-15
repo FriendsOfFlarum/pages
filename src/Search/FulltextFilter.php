@@ -11,6 +11,8 @@
 
 namespace FoF\Pages\Search;
 
+use Flarum\Foundation\ValidationException;
+use Flarum\Locale\TranslatorInterface;
 use Flarum\Search\AbstractFulltextFilter;
 use Flarum\Search\Database\DatabaseSearchState;
 use Flarum\Search\SearchState;
@@ -22,10 +24,31 @@ use Flarum\Search\SearchState;
  */
 class FulltextFilter extends AbstractFulltextFilter
 {
+    // The title's maximum length; also keeps the LIKE pattern far below SQLite's 50,000-byte limit.
+    protected const int MAX_LENGTH = 200;
+
+    public function __construct(
+        protected TranslatorInterface $translator
+    ) {
+    }
+
     public function search(SearchState $state, string $value): void
     {
-        $query = $state->getQuery();
+        if (mb_strlen($value) > static::MAX_LENGTH) {
+            throw new ValidationException([
+                'message' => $this->translator->trans('fof-pages.api.search_too_long_message'),
+            ]);
+        }
 
-        $query->whereLike($query->qualifyColumn('title'), "%$value%");
+        $query = $state->getQuery();
+        $column = $query->qualifyColumn('title');
+        $pattern = '%'.addcslashes($value, '\\%_').'%';
+
+        // SQLite has no default LIKE escape character. Remove once the core release with flarum/framework#5695 is the minimum.
+        if ($query->getConnection()->getDriverName() === 'sqlite' && !class_exists('Flarum\\Database\\SQLite\\SQLiteGrammar')) {
+            $query->whereRaw($query->getGrammar()->wrap($column).' like ? escape char(92)', [$pattern]);
+        } else {
+            $query->whereLike($column, $pattern);
+        }
     }
 }
