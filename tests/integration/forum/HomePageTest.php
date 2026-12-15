@@ -94,7 +94,7 @@ class HomePageTest extends TestCase
     }
 
     /**
-     * The forum home must not become an error page: the frontend still boots and handles these.
+     * The forum home stays a 200 with the forum title and no preloaded page, instead of a 404.
      *
      * @return array<string, array{0: string|null}>
      */
