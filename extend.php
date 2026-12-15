@@ -23,7 +23,7 @@ return [
     (new Extend\Frontend('forum'))
         ->css(__DIR__.'/resources/less/forum.less')
         ->js(__DIR__.'/js/dist/forum.js')
-        ->route('/pages/home', 'pages.home')
+        ->route('/pages/home', 'pages.home', Content\Page::class)
         ->route('/p/{id:[\d\S]+(?:-[^/]*)?}', 'pages.page', Content\Page::class),
 
     (new Extend\Settings())
