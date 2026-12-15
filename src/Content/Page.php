@@ -61,12 +61,8 @@ class Page
     {
         $homeId = (string) $this->settings->get('pages_home');
 
-        if ($homeId === '') {
-            return null;
-        }
-
         // Without a visible page of that id, the API lookup would fall back to a page whose slug is the id.
-        if (!$this->pages->query()->whereVisibleTo(RequestUtil::getActor($request))->whereKey($homeId)->exists()) {
+        if (!ctype_digit($homeId) || !$this->pages->query()->whereVisibleTo(RequestUtil::getActor($request))->whereKey($homeId)->exists()) {
             return null;
         }
 

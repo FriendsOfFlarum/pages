@@ -104,6 +104,9 @@ class HomePageTest extends TestCase
             'empty'            => [''],
             'deleted'          => ['99'],
             'hidden to guests' => ['3'],
+            'a slug'           => ['rules'],
+            'an id and slug'   => ['2-rules'],
+            'not a number'     => ['abc'],
         ];
     }
 
