@@ -19,6 +19,7 @@ use Flarum\Testing\integration\TestCase;
 use Flarum\User\User;
 use FoF\Pages\Api\Resource\PageResource;
 use FoF\Pages\Page;
+use FoF\Pages\Tests\fixtures\RefusePageRequests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
@@ -156,6 +157,38 @@ class HomePageTest extends TestCase
         $response = $this->send($this->request('GET', $path));
 
         $this->assertEquals(500, $response->getStatusCode());
+    }
+
+    /**
+     * An error document can come back instead of an exception: from a middleware, or on core 2.0 when the API
+     * client was first used with error handling.
+     *
+     * @return array<string, array{0: int, 1: string, 2: int}>
+     */
+    public static function returnedErrorDocuments(): array
+    {
+        return [
+            'not found on the forum root'      => [404, '/', 200],
+            'not found on the home page route' => [404, '/pages/home', 200],
+            'not found on the page route'      => [404, '/p/1', 404],
+            'forbidden on the forum root'      => [403, '/', 500],
+            'forbidden on the home page route' => [403, '/pages/home', 500],
+            'forbidden on the page route'      => [403, '/p/1', 500],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('returnedErrorDocuments')]
+    public function returned_error_document_is_not_rendered_as_the_page(int $apiStatus, string $path, int $expectedStatus): void
+    {
+        RefusePageRequests::$status = $apiStatus;
+        $this->extend((new Extend\Middleware('api'))->add(RefusePageRequests::class));
+        $this->setting('default_route', '/pages/home');
+        $this->setting('pages_home', '1');
+
+        $response = $this->send($this->request('GET', $path));
+
+        $this->assertEquals($expectedStatus, $response->getStatusCode());
     }
 
     #[Test]

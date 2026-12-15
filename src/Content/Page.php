@@ -19,6 +19,7 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 
 class Page
 {
@@ -73,10 +74,20 @@ class Page
 
     private function getApiDocument(ServerRequestInterface $request, string $id): object
     {
-        // Core 2.0 builds the client pipe once, in the mode of its first use: the forum document, fetched without
-        // error handling. Asking for that mode here makes failures throw on every core version.
-        return json_decode(
-            $this->api->withoutErrorHandling()->withParentRequest($request)->get('/pages/'.$id)->getBody()
-        );
+        // Failures should reach the forum's error handling as the original exception. An error document can still
+        // come back: core 2.0 fixes the mode at the client's first use in the request, and a middleware may refuse
+        // with a response.
+        $response = $this->api->withoutErrorHandling()->withParentRequest($request)->get('/pages/'.$id);
+        $status = $response->getStatusCode();
+
+        if ($status === 404) {
+            throw new ModelNotFoundException();
+        }
+
+        if ($status >= 400) {
+            throw new RuntimeException("The API answered the request for page $id with $status.");
+        }
+
+        return json_decode($response->getBody());
     }
 }
