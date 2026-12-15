@@ -62,10 +62,13 @@ class Page
         }
 
         try {
-            return $this->getApiDocument($request, $homeId);
+            $apiDocument = $this->getApiDocument($request, $homeId);
         } catch (ModelNotFoundException) {
             return null;
         }
+
+        // Without a visible page of that id, the lookup falls back to a page whose slug is the id.
+        return $apiDocument->data->id === $homeId ? $apiDocument : null;
     }
 
     private function getApiDocument(ServerRequestInterface $request, string $id): object

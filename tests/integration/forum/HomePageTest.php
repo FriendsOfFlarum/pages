@@ -115,6 +115,9 @@ class HomePageTest extends TestCase
         $this->prepareDatabase([
             Page::class => [
                 ['id' => 3, 'title' => 'Members', 'slug' => 'members', 'content' => '<t>Members only</t>', 'is_restricted' => true],
+                // The page lookup falls back to slugs, so these must not stand in for the configured id.
+                ['id' => 4, 'title' => 'Three', 'slug' => '3', 'content' => '<t>Slug three</t>'],
+                ['id' => 5, 'title' => 'Ninety-nine', 'slug' => '99', 'content' => '<t>Slug ninety-nine</t>'],
             ],
         ]);
         $this->setting('default_route', '/pages/home');
